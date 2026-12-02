@@ -182,7 +182,7 @@ check_malformed()
     # Now, try to display that corrupted object in a new browser instance
     echo ""
     echo "Confirm malformed error triggered on corrupted object..." >&2
-    $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename
+    $browser -q --proper-exit-code --enable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename
     result=$?
     [ $result -eq $ecode ] || {
         echo "ERROR: expected E_MALFORMED ($e_malformed_code) but got $result for $dirname/$objname after $cname_assign in $aof_file" >&2
