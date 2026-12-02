@@ -28,8 +28,8 @@ For complicated silo objects (e.g. `DBmaterial` with mixing, `DBzonelist`, etc.)
 Readers may, at their discretion, use these methods to check objects read.
 However, these methods necessarily involve problem-sized work and so are not done by Silo automatically.
 
-It is conceivable a new global library behavior could be introduced to indicate whether Silo should *validate* objects as it reads them before returning them to the caller.
-Presently, it is up to the caller to decide whether to validate an object read by appropriate use of Silo's *validate* methods.
+Silo's automatic checks for malformed file objects can be disabled globally or on a per-file basis using [`DBSetDisableMalformedChecks()`](#dbsetdisablemalformedchecks).
+By default, these checks are enabled.
 
 Silo's *write* interface does very little to *prevent* a writer from creating malformed objects.
 All of the work to detect and flag malformed objects is done in the read interface.
@@ -1594,5 +1594,71 @@ Longer than normal component strings can result in creating objects in Silo file
   The current small array byte size threshold of the library or file.
 
 * **Description:**
+
+{{ EndFunc }}
+
+## `DBSetDisableMalformedChecks()`
+## `DBSetDisableMalformedChecksFile()`
+
+* **Summary:** Disable automatic checks for malformed file objects
+
+* **C Signature:**
+
+  ```
+  int DBSetDisableMalformedChecks(int disable)
+  int DBSetDisableMalformedChecksFile(DBfile *dbfile, int disable)
+  ```
+
+* **Fortran Signature:**
+
+  ```
+  None
+  ```
+
+* **Arguments:**
+
+  Arg name | Description
+  :---|:---
+  `dbfile` | The file for which the malformed checks property is desired.
+  `disable` | A non-zero value disables automatic checks for malformed file objects. A zero value enables these checks. The default is zero.
+
+* **Returned value:**
+
+  Returns the previous setting of the value.
+
+* **Description:**
+
+  By default, Silo checks for malformed objects as it reads them from a file.
+  This property controls whether those automatic checks are disabled for the library or a specific file.
+  Disabling these checks can expose callers to memory errors and security vulnerabilities when reading malformed objects.
+  This property does not control explicit calls to Silo's *validate* methods.
+
+{{ EndFunc }}
+
+## `DBGetDisableMalformedChecks()`
+## `DBGetDisableMalformedChecksFile()`
+
+* **Summary:** Get current setting for the disable malformed checks flag
+
+* **C Signature:**
+
+  ```
+  int DBGetDisableMalformedChecks(void)
+  int DBGetDisableMalformedChecksFile(DBfile *dbfile)
+  ```
+
+* **Fortran Signature:**
+
+  ```
+  None
+  ```
+
+* **Returned value:**
+
+  Returns the current setting for the disable malformed checks flag of the library or the specified file.
+
+* **Description:**
+
+  See [`DBSetDisableMalformedChecks`](#dbsetdisablemalformedchecks) for a description of the meaning of this flag.
 
 {{ EndFunc }}
