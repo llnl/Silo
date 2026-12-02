@@ -1035,6 +1035,10 @@ process_switches(switches_t *switches, int pass)
         DBSetEvalNameschemes(1);
     }
 
+    if ((sw=switch_find(switches, "--disable-malformed-checks")) && sw->seen) {
+        DBSetDisableMalformedChecks(1);
+    }
+
     if ((sw=switch_find(switches, "--single")) && sw->seen) {
         DBForceSingle(1);
     }
@@ -1449,6 +1453,11 @@ main(int argc, char *argv[])
                "If this switch is specified then all files will be open with "
                "DBSetEvalNameschemes(1) meaning that any multiblock objects "
                "with nameschemes will be presented as explicit lists of names.");
+
+    switch_add(sws, NULL, "--disable-malformed-checks", "b=1", NULL);
+    switch_doc(NULL,
+               "Disables Silo checks for malformed file objects. "
+               "Reading malformed objects in this mode may cause crashes.");
 
     switch_add(sws, "-W", "--writeable",   "b=1",          NULL);
     switch_doc(NULL,

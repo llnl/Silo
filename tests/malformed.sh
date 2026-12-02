@@ -168,6 +168,15 @@ check_malformed()
         return
     }
 
+    # Ensure the unchecked mode can also read the original valid object.
+    $browser -q --proper-exit-code --disable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename >&2
+    [ $? -eq 0 ] || {
+        echo "ERROR: expected valid read with malformed checks disabled for $dirname/$objname in $aof_file" >&2
+        rm -f $malformed_filename
+        had_error=1
+        return
+    }
+
     # Corrupt the specific object
     echo ""
     echo "Corrupt the object..." >&2
@@ -190,6 +199,19 @@ check_malformed()
         had_error=1
         return
     }
+    # Repeat the high-level read with malformed checks disabled. A crash or
+    # other read failure is allowed, but E_MALFORMED must not be reported.
+    # Capture stderr as well, since a later crash could mask the error code.
+    echo ""
+    echo "Confirm malformed checks can be disabled..." >&2
+    (ulimit -c 0; $browser -q --proper-exit-code --disable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    result=$?
+    cat "$malformed_filename.err" >&2
+    if [ "$result" -eq "$e_malformed_code" ] || grep -q 'Malformed file object' "$malformed_filename.err"; then
+        echo "ERROR: E_MALFORMED reported with checks disabled for $dirname/$objname after $cname_assign in $aof_file" >&2
+        had_error=1
+    fi
+    rm -f "$malformed_filename.err"
 }
 
 #
