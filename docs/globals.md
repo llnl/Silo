@@ -15,7 +15,7 @@ However, a file's settings can be adjusted independently from the library's glob
 
 :::{danger}
 By default, Silo may reject malformed file objects older versions could read.
-The situation is somewhat analagous to a newer compiler failing to compile code that older compilers accepted.
+The situation is somewhat analogous to a newer compiler failing to compile code that older compilers accepted.
 
 In most cases, `E_MALFORMED` during any `DBGetXxx()` method indicates a legitimate bug in how the object was originally written.
 Where reasonably possible, the right action is to correct the malformed objects, sometimes by simply editing the file with Silo's browser.
