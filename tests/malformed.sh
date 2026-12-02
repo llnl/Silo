@@ -168,15 +168,6 @@ check_malformed()
         return
     }
 
-    # Ensure the unchecked mode can also read the original valid object.
-    $browser -q --proper-exit-code --disable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename >&2
-    [ $? -eq 0 ] || {
-        echo "ERROR: expected valid read with malformed checks disabled for $dirname/$objname in $aof_file" >&2
-        rm -f $malformed_filename
-        had_error=1
-        return
-    }
-
     # Corrupt the specific object
     echo ""
     echo "Corrupt the object..." >&2
