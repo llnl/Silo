@@ -14,9 +14,11 @@ However, a file's settings can be adjusted independently from the library's glob
 ## Malformed file objects
 
 :::{danger}
-By default, Silo may reject malformed file objects that older versions of the library allowed callers to read.
-In most cases, this indicates a legitimate bug in how the objects were originally written.
-Where reasonably possible, correct the malformed objects, sometimes by simply editing the file with Silo's browser.
+By default, Silo may reject malformed file objects older versions could read.
+The situation is somewhat analagous to a newer compiler failing to compile code that older compilers accepted.
+
+In most cases, `E_MALFORMED` during any `DBGetXxx()` method indicates a legitimate bug in how the object was originally written.
+Where reasonably possible, the right action is to correct the malformed objects, sometimes by simply editing the file with Silo's browser.
 
 When correction is not reasonably possible, or when the problem is in Silo's malformed object detection logic itself, callers can disable these checks using [`DBSetDisableMalformedChecks()`](#dbsetdisablemalformedchecks) or [`DBSetDisableMalformedChecksFile()`](#dbsetdisablemalformedchecksfile).
 As a best practice, disable checks only for reads of the specific affected objects and restore the previous setting immediately afterward.
