@@ -151,7 +151,7 @@ check_malformed()
     # Confirm we can read the object fine as is. Read it "normally" and with lowlevel 1 (-l 1)
     echo ""
     echo "Confirm read of valid object..." >&2
-    $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename >&2
+    $browser -q --proper-exit-code --enable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename >&2
     [ $? -eq 0 ] || {
         echo "ERROR: expected valid high-level read for $dirname/$objname before corrupting with $cname_assign in $aof_file" >&2
         rm -f $malformed_filename
@@ -195,7 +195,7 @@ check_malformed()
     # Capture stderr as well, since a later crash could mask the error code.
     echo ""
     echo "Confirm malformed checks can be disabled..." >&2
-    (ulimit -c 0; $browser -q --proper-exit-code --disable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    (ulimit -c 0; $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
     result=$?
     cat "$malformed_filename.err" >&2
     if [ "$result" -eq "$e_malformed_code" ] || grep -q 'Malformed file object' "$malformed_filename.err"; then
