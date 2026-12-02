@@ -20,7 +20,7 @@ Where reasonably possible, correct the malformed objects, sometimes by simply ed
 
 When correction is not reasonably possible, or when the problem is in Silo's malformed object detection logic itself, callers can disable these checks using [`DBSetDisableMalformedChecks()`](#dbsetdisablemalformedchecks) or [`DBSetDisableMalformedChecksFile()`](#dbsetdisablemalformedchecksfile).
 As a best practice, disable checks only for reads of the specific affected objects and restore the previous setting immediately afterward.
-Disabling checks can expose applications to memory errors and security vulnerabilities.
+Disabling checks can expose applications to memory safety and security vulnerabilities.
 :::
 
 In version 4.12.2, a new error code was introduced, `E_MALFORMED`.
