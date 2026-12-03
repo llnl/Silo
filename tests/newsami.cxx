@@ -283,7 +283,6 @@ int main(int argc, char *argv[])
     int nzones = nodeids[0].size();
     if (domesh)
     {
-        int matnos[nmats];
         double *ccoords[3] = {&coords[0][0], &coords[1][0], &coords[2][0]};
         DBPutUcdmesh(dbfile, "hmesh", 3, cnames, ccoords, nnodes, nzones, "zl", 0, DB_DOUBLE, 0);
 
@@ -296,9 +295,12 @@ int main(int argc, char *argv[])
             &shtyp, &shsiz, &nzones, 1, 0);
         free(nodelist);
 
+        
+        int *matnos = (int*) malloc(nmats*sizeof(int));
         for (int i = 0; i < nmats; i++) matnos[i] = i+1;
         DBPutMaterial(dbfile, "mat", "hmesh", nmats, matnos, &mats[0], &nzones, 1,
             0, 0, 0, 0, 0, DB_DOUBLE, 0);
+        free(matnos);
     }
     else
     {
