@@ -1455,7 +1455,7 @@ main(int argc, char *argv[])
     switch_add(sws, NULL, "--enable-malformed-checks", "b=1", NULL);
     switch_doc(NULL,
                "Enables Silo checks for malformed file objects. "
-               "By default the browser disables these checks, which may cause "
+               "By default the browser disables these checks, which can lead to "
                "crashes when malformed objects are encountered.");
 
     switch_add(sws, "-W", "--writeable",   "b=1",          NULL);
