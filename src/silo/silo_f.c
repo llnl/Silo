@@ -1103,8 +1103,16 @@ DBCREATE_FC (FCD_DB pathname, int *lpathname, int *mode, int *target,
  *     Added SILO_API so symbols are correctly exported on windows.
  *
  *-------------------------------------------------------------------------*/
-SILO_API FORTRAN
-DBINQINT_FC (int *dbid, FCD_DB varname, int *lvarname, void *tag, int *theInt)
+typedef enum {
+    DB_INQ_VAR_LENGTH,
+    DB_INQ_VAR_BYTE_LENGTH,
+    DB_INQ_VAR_DATA_TYPE,
+    DB_INQ_VAR_OBJECT_TYPE,
+    DB_INQ_MESH_TYPE
+} DBInqIntKind;
+
+static FORTRAN
+DBINQINT_FC (int *dbid, FCD_DB varname, int *lvarname, DBInqIntKind kind, int *theInt)
 {
     char          *varnm = NULL;
     DBfile        *dbfile = NULL;
@@ -1130,15 +1138,15 @@ DBINQINT_FC (int *dbid, FCD_DB varname, int *lvarname, void *tag, int *theInt)
 
         dbfile = (DBfile *) DBFortranAccessPointer(*dbid);
 
-        if (tag == (void*) DBGetVarLength)
+        if (kind == DB_INQ_VAR_LENGTH)
             *theInt = DBGetVarLength(dbfile, varnm);
-        else if (tag == (void*) DBGetVarByteLength)
+        else if (kind == DB_INQ_VAR_BYTE_LENGTH)
             *theInt = DBGetVarByteLength(dbfile, varnm);
-        else if (tag == (void*) DBGetVarType)
+        else if (kind == DB_INQ_VAR_DATA_TYPE)
             *theInt = DBGetVarType(dbfile, varnm);
-        else if (tag == (void*) DBInqVarType)
+        else if (kind == DB_INQ_VAR_OBJECT_TYPE)
             *theInt = DBInqVarType(dbfile, varnm);
-        else if (tag == (void*) DBInqMeshtype)
+        else if (kind == DB_INQ_MESH_TYPE)
             *theInt = DBInqMeshtype(dbfile, varnm);
         else
             *theInt = -1;
@@ -1158,31 +1166,31 @@ DBINQINT_FC (int *dbid, FCD_DB varname, int *lvarname, void *tag, int *theInt)
 SILO_API FORTRAN
 DBINQLEN_FC(int *dbid, FCD_DB varname, int *lvarname, int *len)
 {
-    return DBINQINT_FC(dbid, varname, lvarname, DBGetVarLength, len);
+    return DBINQINT_FC(dbid, varname, lvarname, DB_INQ_VAR_LENGTH, len);
 }
 
 SILO_API FORTRAN
 DBINQBLEN_FC(int *dbid, FCD_DB varname, int *lvarname, int *blen)
 {
-    return DBINQINT_FC(dbid, varname, lvarname, DBGetVarByteLength, blen);
+    return DBINQINT_FC(dbid, varname, lvarname, DB_INQ_VAR_BYTE_LENGTH, blen);
 }
 
 SILO_API FORTRAN
 DBINQDTYP_FC(int *dbid, FCD_DB varname, int *lvarname, int *dtyp)
 {
-    return DBINQINT_FC(dbid, varname, lvarname, DBGetVarType, dtyp);
+    return DBINQINT_FC(dbid, varname, lvarname, DB_INQ_VAR_DATA_TYPE, dtyp);
 }
 
 SILO_API FORTRAN
 DBINQVTYP_FC(int *dbid, FCD_DB varname, int *lvarname, int *vtyp)
 {
-    return DBINQINT_FC(dbid, varname, lvarname, DBInqVarType, vtyp);
+    return DBINQINT_FC(dbid, varname, lvarname, DB_INQ_VAR_OBJECT_TYPE, vtyp);
 }
 
 SILO_API FORTRAN
 DBINQMTYP_FC(int *dbid, FCD_DB varname, int *lvarname, int *mtyp)
 {
-    return DBINQINT_FC(dbid, varname, lvarname, DBInqMeshtype, mtyp);
+    return DBINQINT_FC(dbid, varname, lvarname, DB_INQ_MESH_TYPE, mtyp);
 }
 
 /*-------------------------------------------------------------------------

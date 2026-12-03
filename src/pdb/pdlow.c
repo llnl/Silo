@@ -1303,14 +1303,14 @@ _lite_PD_init_chrt (PDBfile *file) {
       lite_LAST        = FMAKE(int, "_PD_INIT_CHART:LAST");
       *lite_LAST       = 0;
 
-      if (lite_io_close_hook == (PFfclose) fclose)
-         lite_io_close_hook = (PFfclose) _lite_PD_pio_close;
+      if (lite_io_close_hook == fclose)
+         lite_io_close_hook = _lite_PD_pio_close;
 
-      if (lite_io_seek_hook == (PFfseek) fseek)
-         lite_io_seek_hook = (PFfseek) _lite_PD_pio_seek;
+      if (lite_io_seek_hook == fseek)
+         lite_io_seek_hook = _lite_PD_pio_seek;
 
-      if (lite_io_printf_hook == (PFfprintf) fprintf)
-         lite_io_printf_hook = (PFfprintf) _lite_PD_pio_printf;
+      if (lite_io_printf_hook == fprintf)
+         lite_io_printf_hook = _lite_PD_pio_printf;
 
       lite_PD_DEFSTR_S = lite_SC_strsavef("defstr *",
                                           "char*:_PD_INT_CHRT:defstr");

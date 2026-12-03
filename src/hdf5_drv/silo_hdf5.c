@@ -2762,6 +2762,12 @@ db_hdf5_init(void)
 
 }
 
+PRIVATE int
+db_hdf5_InqMeshtype(DBfile *dbfile, char const *name)
+{
+    return (int)db_hdf5_InqVarType(dbfile, name);
+}
+
 /*-------------------------------------------------------------------------
  * Function:    db_hdf5_InitCallbacks
  *
@@ -2887,7 +2893,7 @@ db_hdf5_InitCallbacks(DBfile_hdf5 *dbfile, int target)
     /* Low-level object functions */
     dbfile->pub.g_obj = db_hdf5_GetObject;
     dbfile->pub.inqvartype = db_hdf5_InqVarType;
-    dbfile->pub.i_meshtype = (int (*)(struct DBfile *, char const *)) db_hdf5_InqVarType; /*yes, Vartype*/
+    dbfile->pub.i_meshtype = db_hdf5_InqMeshtype; /*yes, Vartype*/
     dbfile->pub.i_meshname = db_hdf5_InqMeshName;
     dbfile->pub.g_comp = db_hdf5_GetComponent;
     dbfile->pub.g_comptyp = db_hdf5_GetComponentType;

@@ -114,15 +114,15 @@ extern size_t fwrite(const void*, size_t, size_t, FILE*);
 #endif
 
 /* declare the IO hooks */
-PFfclose  lite_io_close_hook   = (PFfclose)  fclose;
-PFfflush  lite_io_flush_hook   = (PFfflush)  fflush;
-PFfopen   lite_io_open_hook    = (PFfopen)   fopen;
-PFfprintf lite_io_printf_hook  = (PFfprintf) fprintf;
-PFfread   lite_io_read_hook    = (PFfread)   fread;
-PFfseek   lite_io_seek_hook    = (PFfseek)   fseek;
-PFsetvbuf lite_io_setvbuf_hook = (PFsetvbuf) setvbuf;
-PFftell   lite_io_tell_hook    = (PFftell)   ftell;
-PFfwrite  lite_io_write_hook   = (PFfwrite)  fwrite;
+PFfclose  lite_io_close_hook   = fclose;
+PFfflush  lite_io_flush_hook   = fflush;
+PFfopen   lite_io_open_hook    = fopen;
+PFfprintf lite_io_printf_hook  = fprintf;
+PFfread   lite_io_read_hook    = fread;
+PFfseek   lite_io_seek_hook    = fseek;
+PFsetvbuf lite_io_setvbuf_hook = setvbuf;
+PFftell   lite_io_tell_hook    = ftell;
+PFfwrite  lite_io_write_hook   = fwrite;
 
 
 

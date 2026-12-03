@@ -142,7 +142,7 @@ _lite_PD_pio_seek (FILE *stream, long addr, int offset) {
  *-------------------------------------------------------------------------
  */
 int
-_lite_PD_pio_printf(FILE *fp, char *fmt, ...) {
+_lite_PD_pio_printf(FILE *fp, const char *fmt, ...) {
 
    va_list	ap ;
    size_t	ni, nw;
