@@ -561,7 +561,7 @@ if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
         RESOURCE_LOCK onehex.silo
         LABELS "hdf5")
     set(COMPRESSION_TESTS "compression-hdf5")
-    if(ZLIB_FOUND)
+    if(HDF5_PROVIDES_ZLIB_SUPPORT)
         add_test(NAME compression-generic COMMAND $<TARGET_FILE:compression> generic)
         add_test(NAME compression-gzip COMMAND $<TARGET_FILE:compression> gzip)
         add_test(NAME compression-gzip-read COMMAND $<TARGET_FILE:compression> readonly)

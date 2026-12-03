@@ -417,7 +417,7 @@ static int     _pj_force_single = FALSE;
 
    Contents
 
-        int   PJ_GetObject (file, objname, object, ret_type)
+        int   PJ_GetObject(_dbfile, file, objname, object, ret_type)
         void *PJ_GetComponent (file, objname, compname)
 
 */
@@ -584,7 +584,7 @@ PJ_NoCache ( void )
 #define _datatypeFlagInq(A) (((A)&DB_DATATYPE_FLAG)!=0)
 #define _datatypeTypeInq(A) (_datatypeFlagClr(A))
 INTERNAL int
-PJ_GetObject(PDBfile *file_in, char const *objname_in, PJcomplist *tobj, int expected_dbtype)
+PJ_GetObject(DBfile *_dbfile, PDBfile *file_in, char const *objname_in, PJcomplist *tobj, int expected_dbtype)
 {
     int             i, j, error;
     char           *varname=NULL, *filename=NULL;
@@ -744,7 +744,7 @@ PJ_GetObject(PDBfile *file_in, char const *objname_in, PJcomplist *tobj, int exp
                  *  pointer (i.e., ptr[i]). If not alloced, address
                  *  is already in the ptr[i] element.
                  */
-                _status = PJ_ReadVariable(file, cached_group->pdb_names[j],
+                _status = PJ_ReadVariable(_dbfile, file, cached_group->pdb_names[j],
                                     req_type, (int)tobj->alloced[i],
                                     tobj->nelmts[i],
                                     tobj->nelmts_out[i],
@@ -757,7 +757,7 @@ PJ_GetObject(PDBfile *file_in, char const *objname_in, PJcomplist *tobj, int exp
                     db_perror(cached_group->pdb_names[j], E_CALLFAIL, me); 
                     break;
                 }
-                else if (_status == DB_DATATYPE_MISMATCH)
+                else if (!DBGetDisableMalformedChecksFile(_dbfile) && _status == DB_DATATYPE_MISMATCH)
                 {
                     char msg[1024];
                     error = 1;
@@ -845,7 +845,7 @@ PJ_ClearCache(void)
  *--------------------------------------------------------------------
  */
 INTERNAL void *
-PJ_GetComponent (PDBfile *file, char const *objname, char const *compname) {
+PJ_GetComponent (DBfile *_dbfile, PDBfile *file, char const *objname, char const *compname) {
 
    char          *result = NULL;
    PJcomplist     tmp_obj;
@@ -856,7 +856,7 @@ PJ_GetComponent (PDBfile *file, char const *objname, char const *compname) {
    INIT_OBJ(&tmp_obj);
    DEFALL_OBJ(compname, &result, DB_NOTYPE);
 
-   if (PJ_GetObject(file, objname, &tmp_obj, 0) < 0) {
+   if (PJ_GetObject(_dbfile, file, objname, &tmp_obj, 0) < 0) {
       db_perror("PJ_GetObject", E_CALLFAIL, me);
       return NULL;
    }
@@ -886,7 +886,7 @@ PJ_GetComponent (PDBfile *file, char const *objname, char const *compname) {
  *--------------------------------------------------------------------
  */
 INTERNAL int
-PJ_GetComponentType (PDBfile *file, char const *objname, char const *compname)
+PJ_GetComponentType (DBfile *_dbfile, PDBfile *file, char const *objname, char const *compname)
 {
    int  retval = DB_NOTYPE;
    char *me = "PJ_GetComponentType";
@@ -904,7 +904,7 @@ PJ_GetComponentType (PDBfile *file, char const *objname, char const *compname)
        INIT_OBJ(&tmp_obj);
        DEFALL_OBJ(compname, &result, DB_NOTYPE);
 
-       if (PJ_GetObject(file, objname, &tmp_obj, 0) < 0) {
+       if (PJ_GetObject(_dbfile, file, objname, &tmp_obj, 0) < 0) {
           db_perror("PJ_GetObject", E_CALLFAIL, me);
           return DB_NOTYPE;
        }
@@ -1012,7 +1012,7 @@ PJ_GetComponentType (PDBfile *file, char const *objname, char const *compname)
  *      Fix possible ABR when tname is size zero.
  *--------------------------------------------------------------------*/
 INTERNAL int
-PJ_ReadVariable(PDBfile *file,
+PJ_ReadVariable(DBfile *_dbfile, PDBfile *file,
                 char    *name_in,     /*Name of variable to read */
                 int     req_datatype, /*Requested datatype for variable */
                 int     alloced,      /*Has space already been allocated? */
@@ -1156,7 +1156,8 @@ PJ_ReadVariable(PDBfile *file,
           return FALSE;
       }
 
-      if (req_datatype != DB_NOTYPE && req_datatype != act_datatype && !_pj_force_single)
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          req_datatype != DB_NOTYPE && req_datatype != act_datatype && !_pj_force_single)
           return DB_DATATYPE_MISMATCH;
 
       /* If not already allocated, and is not a pointered var, allocate */
@@ -3401,7 +3402,7 @@ db_pdb_GetMaterial(DBfile *_dbfile,     /*DB file pointer */
         DEFALL_OBN("mix_vf",      &tmpmm.mix_vf,      _datatypeFlagSet(DB_FLOAT), &mixvf_size);
     }
 
-    if (PJ_GetObject(dbfile->pdb, name, &tmp_obj, DB_MATERIAL) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, name, &tmp_obj, DB_MATERIAL) < 0)
         return NULL;
 
     if (NULL == (mm = DBAllocMaterial()))
@@ -3411,7 +3412,8 @@ db_pdb_GetMaterial(DBfile *_dbfile,     /*DB file pointer */
     }
     *mm = tmpmm;
 
-    if (mm->ndims < 0 || (mm->ndims > NELMTS(mm->dims)))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (mm->ndims < 0 || (mm->ndims > NELMTS(mm->dims))))
     {
         DBFreeMaterial(mm);
         FREE(tmpnames);
@@ -3427,14 +3429,15 @@ db_pdb_GetMaterial(DBfile *_dbfile,     /*DB file pointer */
     dtypem = PJ_InqForceSingle()?DB_FLOAT:mm->datatype;
 
     /* validate sizing */
-    if ((nzones < 0) ||
-        (nzones > 0 && (DBGetDataReadMask2File(_dbfile) & DBMatMatlist) && nzones != matlist_size) ||
-        (mm->nmat < 0) || 
-        (mm->nmat > 0 && (DBGetDataReadMask2File(_dbfile) & DBMatMatnos) && mm->nmat != matnos_size) ||
-        (mm->mixlen < 0) ||
-        (mm->mixlen > 0 && (DBGetDataReadMask2File(_dbfile) & DBMatMixList) && 
-        (mm->mixlen != mixm_size || mm->mixlen != mixn_size || mm->mixlen != mixvf_size ||
-        (mm->mix_zone && mm->mixlen != mixz_size))))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((nzones < 0) ||
+         (nzones > 0 && (DBGetDataReadMask2File(_dbfile) & DBMatMatlist) && nzones != matlist_size) ||
+         (mm->nmat < 0) || 
+         (mm->nmat > 0 && (DBGetDataReadMask2File(_dbfile) & DBMatMatnos) && mm->nmat != matnos_size) ||
+         (mm->mixlen < 0) ||
+         (mm->mixlen > 0 && (DBGetDataReadMask2File(_dbfile) & DBMatMixList) && 
+         (mm->mixlen != mixm_size || mm->mixlen != mixn_size || mm->mixlen != mixvf_size ||
+         (mm->mix_zone && mm->mixlen != mixz_size)))))
     {
         DBFreeMaterial(mm);
         FREE(tmpnames);
@@ -3451,7 +3454,8 @@ db_pdb_GetMaterial(DBfile *_dbfile,     /*DB file pointer */
         int cnt = -1;
         char **strArray = DBStringListToStringArray(tmpnames, &cnt, !skipFirstSemicolon);
         FREE(tmpnames);
-        if (strArray && cnt != mm->nmat)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && cnt != mm->nmat))
         {
             DBFreeStringArray(strArray, cnt);
             DBFreeMaterial(mm);
@@ -3466,7 +3470,8 @@ db_pdb_GetMaterial(DBfile *_dbfile,     /*DB file pointer */
         int cnt = -1;
         char **strArray = DBStringListToStringArray(tmpcolors, &cnt, !skipFirstSemicolon);
         FREE(tmpcolors);
-        if (strArray && cnt != mm->nmat)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && cnt != mm->nmat))
         {
             DBFreeStringArray(strArray, cnt);
             DBFreeMaterial(mm);
@@ -3561,7 +3566,7 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
    if (DBGetDataReadMask2File(_dbfile) & DBMatMatcolors)
        DEFALL_OBJ("speccolors",    &tmpcolors,        DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_MATSPECIES) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_MATSPECIES) < 0)
       return NULL;
 
    if (NULL == (mm = DBAllocMatspecies())) {
@@ -3570,8 +3575,9 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
    }
    *mm = tmpmm;
 
-   if (mm->ndims < 0 || mm->ndims > NELMTS(mm->dims) ||
-       mm->nmat < 0 || mm->nspecies_mf < 0 || mm->mixlen < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (mm->ndims < 0 || mm->ndims > NELMTS(mm->dims) ||
+        mm->nmat < 0 || mm->nspecies_mf < 0 || mm->mixlen < 0))
    {
       DBFreeMatspecies(mm);
       FREE(tmpnames);
@@ -3582,7 +3588,8 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
 
    for (i = 0; i < mm->ndims; i++)
    {
-      if (mm->dims[i] < 0 || (mm->dims[i] && nzones > INT_MAX / mm->dims[i]))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (mm->dims[i] < 0 || (mm->dims[i] && nzones > INT_MAX / mm->dims[i])))
       {
          DBFreeMatspecies(mm);
          FREE(tmpnames);
@@ -3593,9 +3600,10 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
       nzones *= mm->dims[i];
    }
 
-   if ((mm->nmat > 0 && (!mm->nmatspec || nmatspec_size != mm->nmat)) ||
-       (mm->speclist && speclist_size != nzones) ||
-       (mm->mix_speclist && mix_speclist_size != mm->mixlen))
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       ((mm->nmat > 0 && (!mm->nmatspec || nmatspec_size != mm->nmat)) ||
+        (mm->speclist && speclist_size != nzones) ||
+        (mm->mix_speclist && mix_speclist_size != mm->mixlen)))
    {
       DBFreeMatspecies(mm);
       FREE(tmpnames);
@@ -3610,13 +3618,14 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
    dtypem = PJ_InqForceSingle()?DB_FLOAT:mm->datatype;
 
    DEFALL_OBN("species_mf", &mm->species_mf, _datatypeFlagSet(dtypem), &species_mf_size);
-   if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0) < 0 ||
-       (mm->species_mf && (species_mf_size != mm->nspecies_mf)))
+   if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0) < 0 ||
+       (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((mm->species_mf && (species_mf_size != mm->nspecies_mf)))))
    {
       DBFreeMatspecies(mm);
       FREE(tmpnames);
       FREE(tmpcolors);
-      db_perror(objname, E_MALFORMED, me);
+      db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
       return NULL;
    }
 
@@ -3628,7 +3637,8 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
 
    for (i=0; i < mm->nmat; i++)
    {
-       if (mm->nmatspec[i] < 0 || nstrs > INT_MAX - mm->nmatspec[i])
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (mm->nmatspec[i] < 0 || nstrs > INT_MAX - mm->nmatspec[i]))
        {
           DBFreeMatspecies(mm);
           FREE(tmpnames);
@@ -3643,7 +3653,8 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
        int cnt = -1;
        char **strArr = DBStringListToStringArray(tmpnames, &cnt, !skipFirstSemicolon);
        FREE(tmpnames);
-       if (cnt != nstrs)
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (cnt != nstrs))
        {
           DBFreeStringArray(strArr, cnt);
           DBFreeMatspecies(mm);
@@ -3658,7 +3669,8 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
        int cnt = -1;
        char **strArr = DBStringListToStringArray(tmpcolors, &cnt, !skipFirstSemicolon);
        FREE(tmpcolors);
-       if (cnt != nstrs)
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (cnt != nstrs))
        {
           DBFreeStringArray(strArr, cnt);
           DBFreeMatspecies(mm);
@@ -3718,16 +3730,17 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
    DEFINE_OBJ("datatype", &tmpca.datatype, DB_INT);
    DEFALL_OBN("elemnames", &name_vector, DB_CHAR, &namevec_size);
    DEFALL_OBN("elemlengths", &tmpca.elemlengths, DB_INT, &elemlengths_size);
-   if (PJ_GetObject(dbfile->pdb, array_name, &tmp_obj, DB_ARRAY) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, array_name, &tmp_obj, DB_ARRAY) < 0)
        return NULL;
    if (NULL == (ca = DBAllocCompoundarray()))
       return NULL;
    *ca = tmpca;
 
-   if (ca->nelems < 0 || ca->nvalues < 0 || ca->datatype < 0 ||
-       !name_vector || 
-       (ca->elemlengths && elemlengths_size != ca->nelems) ||
-       (ca->values && values_size != ca->nvalues)) {
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (ca->nelems < 0 || ca->nvalues < 0 || ca->datatype < 0 ||
+        !name_vector || 
+        (ca->elemlengths && elemlengths_size != ca->nelems) ||
+        (ca->values && values_size != ca->nvalues))) {
       DBFreeCompoundarray(ca);
       FREE(name_vector);
       db_perror(array_name, E_MALFORMED, me);
@@ -3736,7 +3749,8 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
 
    for (i = 0; i < ca->nelems; i++)
    {
-      if (ca->elemlengths[i] < 0 || nsum > INT_MAX - ca->elemlengths[i])
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (ca->elemlengths[i] < 0 || nsum > INT_MAX - ca->elemlengths[i]))
       {
          DBFreeCompoundarray(ca);
          FREE(name_vector);
@@ -3745,7 +3759,8 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
       }
       nsum += ca->elemlengths[i];
    }
-   if (nsum != ca->nvalues)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (nsum != ca->nvalues))
    {
       DBFreeCompoundarray(ca);
       FREE(name_vector);
@@ -3775,7 +3790,7 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
          {
             FREE(name_vector);
             DBFreeCompoundarray(ca);
-            db_perror(array_name, E_MALFORMED, me);
+            db_perror(array_name, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
             return NULL;
          }
          ca->elemnames[i] = STRDUP(s);
@@ -3785,7 +3800,8 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
       /* Every substring in name_vector string has a ';' after it.
          There is also a leading ';' and namevec_size includes trailing '\0'
          which accounts for the + 2 */
-      if (lensum + ca->nelems + 2 != namevec_size) {
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (lensum + ca->nelems + 2 != namevec_size)) {
          DBFreeCompoundarray(ca);
          db_perror(array_name, E_MALFORMED, me);
          return NULL;
@@ -3800,11 +3816,12 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
    dtypem = PJ_InqForceSingle()?DB_FLOAT:ca->datatype;
 
    DEFALL_OBN("values", &ca->values, _datatypeFlagSet(dtypem), &values_size);
-   if (PJ_GetObject(dbfile->pdb, array_name, &tmp_obj, 0) < 0 ||
-       (ca->values && (values_size != ca->nvalues)))
+   if (PJ_GetObject(_dbfile, dbfile->pdb, array_name, &tmp_obj, 0) < 0 ||
+       (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((ca->values && (values_size != ca->nvalues)))))
    {
       DBFreeCompoundarray(ca);
-      db_perror(array_name, E_MALFORMED, me);
+      db_perror(array_name, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
       return NULL;
    }
 
@@ -3870,12 +3887,13 @@ db_pdb_GetCurve (DBfile *_dbfile, char const *name)
    DEFINE_OBJ ("guihide",  &tmpcu.guihide,  DB_INT) ;
    DEFINE_OBJ ("coord_sys",  &tmpcu.coord_sys,  DB_INT) ;
    DEFINE_OBJ ("missing_value", &tmpcu.missing_value, DB_DOUBLE);
-   if (PJ_GetObject (dbfile->pdb, name, &tmp_obj, DB_CURVE)<0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, name, &tmp_obj, DB_CURVE)<0)
        return NULL ;
    if (NULL == (cu = DBAllocCurve ())) return NULL ;
    *cu = tmpcu;
 
-   if (cu->npts < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (cu->npts < 0))
    {
       DBFreeCurve(cu);
       db_perror(name, E_MALFORMED, me);
@@ -3899,12 +3917,13 @@ db_pdb_GetCurve (DBfile *_dbfile, char const *name)
          INIT_OBJ (&tmp_obj) ;
          DEFALL_OBN ("xvals", &cu->x, _datatypeFlagSet(dtypem), &xsize) ;
          DEFALL_OBN ("yvals", &cu->y, _datatypeFlagSet(dtypem), &ysize) ;
-         if (PJ_GetObject (dbfile->pdb, name, &tmp_obj, 0) < 0 ||
-             (cu->x && (xsize != cu->npts)) || 
-             (cu->y && (ysize != cu->npts)))
+         if (PJ_GetObject(_dbfile, dbfile->pdb, name, &tmp_obj, 0) < 0 ||
+             (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              ((cu->x && (xsize != cu->npts)) || 
+             (cu->y && (ysize != cu->npts)))))
          {
             DBFreeCurve(cu);
-            db_perror(name, E_MALFORMED, me);
+            db_perror(name, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
             return NULL;
          }
       }
@@ -3945,7 +3964,7 @@ db_pdb_GetComponent (DBfile *_dbfile, char const *objname, char const *compname)
    DBfile_pdb    *dbfile = (DBfile_pdb *) _dbfile;
    static char   *me = "db_pdb_GetComponent";
 
-   result = PJ_GetComponent(dbfile->pdb, objname, compname);
+   result = PJ_GetComponent(_dbfile, dbfile->pdb, objname, compname);
    if (!result) {
       db_perror("PJ_GetComponent", E_CALLFAIL, me);
       return NULL;
@@ -3974,7 +3993,7 @@ db_pdb_GetComponentType (DBfile *_dbfile, char const *objname, char const *compn
    int           retval = DB_NOTYPE;
    DBfile_pdb    *dbfile = (DBfile_pdb *) _dbfile;
 
-   retval = PJ_GetComponentType(dbfile->pdb, objname, compname);
+   retval = PJ_GetComponentType(_dbfile, dbfile->pdb, objname, compname);
    return retval;
 }
 
@@ -4028,13 +4047,14 @@ db_pdb_GetDefvars(DBfile *_dbfile, char const *objname)
        DEFALL_OBJ("names",   &tmpnames,         DB_CHAR);
        DEFALL_OBJ("defns",   &tmpdefns,         DB_CHAR);
 
-       if (PJ_GetObject(dbfile->pdb, (char *) objname, &tmp_obj, DB_DEFVARS) < 0)
+       if (PJ_GetObject(_dbfile, dbfile->pdb, (char *) objname, &tmp_obj, DB_DEFVARS) < 0)
            return NULL;
        if ((defv = DBAllocDefvars(0)) == NULL)
            return NULL;
        *defv = tmpdefv;
 
-       if (defv->ndefs < 0)
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (defv->ndefs < 0))
        {
            DBFreeDefvars(defv);
            FREE(tmpnames);
@@ -4043,7 +4063,8 @@ db_pdb_GetDefvars(DBfile *_dbfile, char const *objname)
            return NULL;
        }
 
-       if (defv->ndefs != types_size || (guihides_size > 0 && defv->ndefs != guihides_size))
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (defv->ndefs != types_size || (guihides_size > 0 && defv->ndefs != guihides_size)))
        {
            DBFreeDefvars(defv);
            FREE(tmpnames);
@@ -4057,7 +4078,8 @@ db_pdb_GetDefvars(DBfile *_dbfile, char const *objname)
            int cnt = -1;
            char **strArray = DBStringListToStringArray(tmpnames, &cnt, !skipFirstSemicolon);
            FREE(tmpnames);
-           if (strArray && cnt != defv->ndefs)
+           if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+               (strArray && cnt != defv->ndefs))
            {
                DBFreeStringArray(strArray, cnt);
                DBFreeDefvars(defv);
@@ -4073,7 +4095,8 @@ db_pdb_GetDefvars(DBfile *_dbfile, char const *objname)
            int cnt = -1;
            char **strArray = DBStringListToStringArray(tmpdefns, &cnt, !skipFirstSemicolon);
            FREE(tmpdefns);
-           if (strArray && cnt != defv->ndefs)
+           if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+               (strArray && cnt != defv->ndefs))
            {
                DBFreeStringArray(strArray, cnt);
                DBFreeDefvars(defv);
@@ -4285,23 +4308,24 @@ db_pdb_GetMultimesh (DBfile *_dbfile, char const *objname)
       DEFINE_OBJ("empty_cnt", &tmpmm.empty_cnt, DB_INT);
       DEFINE_OBJ("repr_block_idx", &tmpmm.repr_block_idx, DB_INT);
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_MULTIMESH) < 0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_MULTIMESH) < 0)
          return NULL;
       if ((mm = DBAllocMultimesh(0)) == NULL)
          return NULL;
       *mm = tmpmm;
 
-      if ((mm->nblocks < 0) ||
-          (mm->dirids && (mm->nblocks != dirids_size)) ||
-          (mm->meshids && (mm->nblocks != meshids_size)) ||
-          (mm->meshtypes && (mm->nblocks != meshtypes_size)) ||
-          (mm->zonecounts && (mm->nblocks != zncnts_size)) ||
-          (mm->has_external_zones && (mm->nblocks != extzones_size)) ||
-          (mm->extents && ((mm->nblocks * mm->extentssize) != extents_size)) ||
-          (mm->lgroupings < 0) ||
-          (mm->groupings && (mm->lgroupings != groupings_size)) ||
-          (mm->empty_cnt < 0) ||
-          (mm->empty_list && (mm->empty_cnt != emptylist_size)))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          ((mm->nblocks < 0) ||
+           (mm->dirids && (mm->nblocks != dirids_size)) ||
+           (mm->meshids && (mm->nblocks != meshids_size)) ||
+           (mm->meshtypes && (mm->nblocks != meshtypes_size)) ||
+           (mm->zonecounts && (mm->nblocks != zncnts_size)) ||
+           (mm->has_external_zones && (mm->nblocks != extzones_size)) ||
+           (mm->extents && ((mm->nblocks * mm->extentssize) != extents_size)) ||
+           (mm->lgroupings < 0) ||
+           (mm->groupings && (mm->lgroupings != groupings_size)) ||
+           (mm->empty_cnt < 0) ||
+           (mm->empty_list && (mm->empty_cnt != emptylist_size))))
       {
           DBFreeMultimesh(mm);
           FREE(tmpnames);
@@ -4333,7 +4357,7 @@ db_pdb_GetMultimesh (DBfile *_dbfile, char const *objname)
               DBFreeMultimesh(mm);
               FREE(tmpnames);
               FREE(tmpgnames);
-              db_perror(objname, E_MALFORMED, me);
+              db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
               return NULL;
           }
        /*FREE(tmpnames); We don't free this here because the MBOpt routine creates pointers into it. */
@@ -4342,7 +4366,8 @@ db_pdb_GetMultimesh (DBfile *_dbfile, char const *objname)
          int cnt = -1;
          char **strArray = DBStringListToStringArray(tmpgnames, &cnt, !skipFirstSemicolon);
          FREE(tmpgnames);
-         if (strArray && cnt != mm->lgroupings)
+         if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+             (strArray && cnt != mm->lgroupings))
          {
              DBFreeStringArray(strArray, cnt);
              DBFreeMultimesh(mm);
@@ -4406,19 +4431,19 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
       DEFALL_OBN("lnodelists", &tmpmmadj.lnodelists, DB_INT, &lnodelists_size);
       DEFALL_OBN("lzonelists", &tmpmmadj.lzonelists, DB_INT, &lzonelists_size);
 
-      if (PJ_GetObject(dbfile->pdb, (char*)objname, &tmp_obj, DB_MULTIMESHADJ) < 0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, (char*)objname, &tmp_obj, DB_MULTIMESHADJ) < 0)
          return NULL;
       if ((mmadj = DBAllocMultimeshadj(0)) == NULL)
          return NULL;
       *mmadj = tmpmmadj;
 
-      if (mmadj->nblocks < 0 || mmadj->lneighbors < 0 ||
-          mmadj->totlnodelists < 0 || mmadj->totlzonelists < 0)
+      if (!DBGetDisableMalformedChecksFile(_dbfile) && (mmadj->nblocks < 0 || mmadj->lneighbors < 0 ||
+          mmadj->totlnodelists < 0 || mmadj->totlzonelists < 0))
          goto fail;
-      if (mmadj->nblocks > 0 && (!mmadj->nneighbors || !mmadj->meshtypes))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) && (mmadj->nblocks > 0 && (!mmadj->nneighbors || !mmadj->meshtypes)))
          goto fail;
-      if ((mmadj->meshtypes && meshtypes_size != mmadj->nblocks) ||
-          (mmadj->nneighbors && nneighbors_size != mmadj->nblocks))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) && ((mmadj->meshtypes && meshtypes_size != mmadj->nblocks) ||
+          (mmadj->nneighbors && nneighbors_size != mmadj->nblocks)))
          goto fail;
 
       if (mmadj->nblocks > 0)
@@ -4430,19 +4455,19 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
 
       for (i = 0; i < mmadj->nblocks; i++)
       {
-         if (mmadj->nneighbors[i] < 0)
+         if (!DBGetDisableMalformedChecksFile(_dbfile) && (mmadj->nneighbors[i] < 0))
             goto fail;
-         if (lneighbors > INT_MAX - mmadj->nneighbors[i])
+         if (!DBGetDisableMalformedChecksFile(_dbfile) && (lneighbors > INT_MAX - mmadj->nneighbors[i]))
             goto fail;
          offsetmap[i] = lneighbors;
          lneighbors += mmadj->nneighbors[i];
       }
 
-      if (lneighbors != mmadj->lneighbors ||
+      if (!DBGetDisableMalformedChecksFile(_dbfile) && (lneighbors != mmadj->lneighbors ||
           (mmadj->neighbors && neighbors_size != lneighbors) ||
           (mmadj->back && back_size != lneighbors) ||
           (mmadj->lnodelists && lnodelists_size != lneighbors) ||
-          (mmadj->lzonelists && lzonelists_size != lneighbors))
+          (mmadj->lzonelists && lzonelists_size != lneighbors)))
          goto fail;
 
       if (mmadj->lnodelists && (DBGetDataReadMask2File(_dbfile) & DBMMADJNodelists))
@@ -4466,14 +4491,14 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
             for (j = 0; j < mmadj->nneighbors[i]; j++)
             {
                int len = mmadj->lnodelists[offsetmap[i]+j];
-               if (len < 0)
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (len < 0))
                   goto fail;
-               if (tmpoff > INT_MAX - len)
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (tmpoff > INT_MAX - len))
                   goto fail;
                tmpoff += len;
             }
          }
-         if (tmpoff != mmadj->totlnodelists)
+         if (!DBGetDisableMalformedChecksFile(_dbfile) && (tmpoff != mmadj->totlnodelists))
              goto fail;
       }
 
@@ -4498,14 +4523,14 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
             for (j = 0; j < mmadj->nneighbors[i]; j++)
             {
                int len = mmadj->lzonelists[offsetmap[i]+j];
-               if (len < 0)
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (len < 0))
                   goto fail;
-               if (tmpoff > INT_MAX - len)
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (tmpoff > INT_MAX - len))
                   goto fail;
                tmpoff += len;
             }
          }
-         if (tmpoff != mmadj->totlzonelists)
+         if (!DBGetDisableMalformedChecksFile(_dbfile) && (tmpoff != mmadj->totlzonelists))
              goto fail;
       }
 
@@ -4536,7 +4561,7 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
                int len = mmadj->lnodelists[offsetmap[blockno]+j];
                int *nlist = 0;
 
-               if (len < 0) goto fail;
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (len < 0)) goto fail;
                if (len == 0)
                {
                    mmadj->nodelists[offsetmap[blockno]+j] = NULL;
@@ -4555,7 +4580,7 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
                }
 
                mmadj->nodelists[offsetmap[blockno]+j] = nlist;
-               if (tmpoff > INT_MAX - len) goto fail;
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (tmpoff > INT_MAX - len)) goto fail;
                tmpoff += len;
             }
          }
@@ -4569,7 +4594,7 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
                int len = mmadj->lzonelists[offsetmap[blockno]+j];
                int *zlist = 0;
 
-               if (len < 0) goto fail;
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (len < 0)) goto fail;
                if (len == 0)
                {
                    mmadj->zonelists[offsetmap[blockno]+j] = NULL;
@@ -4588,7 +4613,7 @@ db_pdb_GetMultimeshadj (DBfile *_dbfile, char const *objname, int nmesh,
                }
 
                mmadj->zonelists[offsetmap[blockno]+j] = zlist;
-               if (tmpoff > INT_MAX - len) goto fail;
+               if (!DBGetDisableMalformedChecksFile(_dbfile) && (tmpoff > INT_MAX - len)) goto fail;
                tmpoff += len;
             }
          }
@@ -4609,7 +4634,7 @@ fail:
    /* We cannot reliably, safely free the object here because it is malformed.
       Our only option is to leak it. */
    /*DBFreeMultimeshadj(mmadj);*/
-   db_perror(objname, E_MALFORMED, me);
+   db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
    return NULL;
 }
 
@@ -4711,18 +4736,19 @@ db_pdb_GetMultivar (DBfile *_dbfile, char const *objname)
       DEFINE_OBJ("repr_block_idx", &tmpmv.repr_block_idx, DB_INT);
       DEFINE_OBJ("missing_value", &tmpmv.missing_value, DB_DOUBLE);
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_MULTIVAR) < 0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_MULTIVAR) < 0)
          return NULL;
       if ((mv = DBAllocMultivar(0)) == NULL)
          return NULL;
       *mv = tmpmv;
 
-      if (mv->nvars < 0 || mv->extentssize < 0 || mv->empty_cnt < 0 ||
-          (mv->vartypes && vartypes_size != mv->nvars) ||
-          (mv->extents &&
-           (mv->nvars != 0 && mv->extentssize > INT_MAX / mv->nvars ||
-            extents_size != mv->nvars * mv->extentssize)) ||
-          (mv->empty_list && empty_size != mv->empty_cnt))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (mv->nvars < 0 || mv->extentssize < 0 || mv->empty_cnt < 0 ||
+           (mv->vartypes && vartypes_size != mv->nvars) ||
+           (mv->extents &&
+            (mv->nvars != 0 && mv->extentssize > INT_MAX / mv->nvars ||
+             extents_size != mv->nvars * mv->extentssize)) ||
+           (mv->empty_list && empty_size != mv->empty_cnt)))
       {
          DBFreeMultivar(mv);
          FREE(tmpnames);
@@ -4748,7 +4774,7 @@ db_pdb_GetMultivar (DBfile *_dbfile, char const *objname)
          {
              DBFreeMultivar(mv);
              FREE(rpnames);
-             db_perror(objname, E_MALFORMED, me);
+             db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
              return NULL;
          }
        /*FREE(tmpnames); We don't free this here because the MBOpt routine creates pointers into it. */
@@ -4877,17 +4903,18 @@ db_pdb_GetMultimat (DBfile *_dbfile, char const *objname)
       DEFINE_OBJ("empty_cnt", &tmpmt.empty_cnt, DB_INT);
       DEFINE_OBJ("repr_block_idx", &tmpmt.repr_block_idx, DB_INT);
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_MULTIMAT) < 0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_MULTIMAT) < 0)
          return NULL;
       if ((mt = DBAllocMultimat(0)) == NULL)
          return NULL;
       *mt = tmpmt;
 
-      if (mt->nmats < 0 || mt->nmatnos < 0 || mt->empty_cnt < 0 ||
-          (mt->matnos && matnos_size != mt->nmatnos) ||
-          (mt->mixlens && mixlens_size != mt->nmats) ||
-          (mt->matcounts && matcounts_size != mt->nmats) ||
-          (mt->empty_list && empty_size != mt->empty_cnt))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (mt->nmats < 0 || mt->nmatnos < 0 || mt->empty_cnt < 0 ||
+           (mt->matnos && matnos_size != mt->nmatnos) ||
+           (mt->mixlens && mixlens_size != mt->nmats) ||
+           (mt->matcounts && matcounts_size != mt->nmats) ||
+           (mt->empty_list && empty_size != mt->empty_cnt)))
       {
          DBFreeMultimat(mt);
          FREE(tmpnames);
@@ -4901,7 +4928,8 @@ db_pdb_GetMultimat (DBfile *_dbfile, char const *objname)
          int ii, ntot = 0;
          for (ii = 0; ii < mt->nmats; ii++)
          {
-            if (mt->matcounts[ii] < 0 || ntot > INT_MAX - mt->matcounts[ii])
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (mt->matcounts[ii] < 0 || ntot > INT_MAX - mt->matcounts[ii]))
             {
                DBFreeMultimat(mt);
                FREE(tmpnames);
@@ -4912,7 +4940,8 @@ db_pdb_GetMultimat (DBfile *_dbfile, char const *objname)
             }
             ntot += mt->matcounts[ii];
          }
-         if (mt->matlists && ntot != matlists_size)
+         if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+             (mt->matlists && ntot != matlists_size))
          {
             DBFreeMultimat(mt);
             FREE(tmpnames);
@@ -4942,7 +4971,7 @@ db_pdb_GetMultimat (DBfile *_dbfile, char const *objname)
                   FREE(tmpnames);
                   FREE(tmpmaterial_names);
                   FREE(tmpmatcolors);
-                  db_perror(objname, E_MALFORMED, me);
+                  db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
                   return NULL;
               }
          /*FREE(tmpnames); We don't free this here because the MBOpt routine creates pointers into it. */
@@ -4954,7 +4983,8 @@ db_pdb_GetMultimat (DBfile *_dbfile, char const *objname)
           int cnt = -1;
           char **strArray = DBStringListToStringArray(tmpmaterial_names, &cnt, !skipFirstSemicolon);
           FREE(tmpmaterial_names);
-          if (strArray && cnt != mt->nmatnos)
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              (strArray && cnt != mt->nmatnos))
           {
               DBFreeStringArray(strArray, cnt);
               DBFreeMultimat(mt);
@@ -4969,7 +4999,8 @@ db_pdb_GetMultimat (DBfile *_dbfile, char const *objname)
           int cnt = -1;
           char **strArray = DBStringListToStringArray(tmpmatcolors, &cnt, !skipFirstSemicolon);
           FREE(tmpmatcolors);
-          if (strArray && cnt != mt->nmatnos)
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              (strArray && cnt != mt->nmatnos))
           {
               DBFreeStringArray(strArray, cnt);
               DBFreeMultimat(mt);
@@ -5067,15 +5098,16 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
       DEFINE_OBJ("repr_block_idx", &tmpmms.repr_block_idx, DB_INT);
       DEFALL_OBJ("matname", &tmpmms.matname, DB_CHAR);
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_MULTIMATSPECIES) < 0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_MULTIMATSPECIES) < 0)
          return NULL;
       if ((mms = DBAllocMultimatspecies(0)) == NULL)
          return NULL;
       *mms = tmpmms;
 
-      if (mms->nspec < 0 || mms->nmat < 0 || mms->empty_cnt < 0 ||
-          (mms->nmatspec && nmatspec_size != mms->nmat) ||
-          (mms->empty_list && empty_size != mms->empty_cnt))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (mms->nspec < 0 || mms->nmat < 0 || mms->empty_cnt < 0 ||
+           (mms->nmatspec && nmatspec_size != mms->nmat) ||
+           (mms->empty_list && empty_size != mms->empty_cnt)))
       {
          DBFreeMultimatspecies(mms);
          FREE(tmpnames);
@@ -5105,7 +5137,7 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
                   FREE(tmpnames);
                   FREE(tmpspecnames);
                   FREE(tmpcolors);
-                  db_perror(objname, E_MALFORMED, me);
+                  db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
                   return NULL;
               }
           /*FREE(tmpnames); We don't free this here because the MBOpt routine creates pointers into it. */
@@ -5114,7 +5146,8 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
 
       for (i = 0, nstrs = 0; i < mms->nmat; i++)
       {
-          if (mms->nmatspec[i] < 0 || nstrs > INT_MAX - mms->nmatspec[i])
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              (mms->nmatspec[i] < 0 || nstrs > INT_MAX - mms->nmatspec[i]))
           {
               DBFreeMultimatspecies(mms);
               FREE(tmpspecnames);
@@ -5130,7 +5163,8 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
           int cnt = -1;
           char **strArr = DBStringListToStringArray(tmpspecnames, &cnt, !skipFirstSemicolon);
           FREE(tmpspecnames);
-          if (strArr && cnt != nstrs)
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              (strArr && cnt != nstrs))
           {
               DBFreeStringArray(strArr, cnt);
               DBFreeMultimatspecies(mms);
@@ -5145,7 +5179,8 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
           int cnt = -1;
           char **strArr = DBStringListToStringArray(tmpcolors, &cnt, !skipFirstSemicolon);
           FREE(tmpcolors);
-          if (strArr && cnt != nstrs)
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              (strArr && cnt != nstrs))
           {
               DBFreeStringArray(strArr, cnt);
               DBFreeMultimatspecies(mms);
@@ -5253,13 +5288,14 @@ db_pdb_GetPointmesh (DBfile *_dbfile, char const *objname)
        DEFALL_OBN("ghost_node_labels", &tmppm.ghost_node_labels, DB_CHAR, &gnl_size);
    DEFALL_OBJ("alt_nodenum_vars",  &tmpannums,  DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_POINTMESH) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_POINTMESH) < 0)
       return NULL;
    if ((pm = DBAllocPointmesh()) == NULL)
       return NULL;
    *pm = tmppm;
 
-   if (pm->ndims < 0 || pm->ndims > NELMTS(pm->coords) || pm->nels < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (pm->ndims < 0 || pm->ndims > NELMTS(pm->coords) || pm->nels < 0))
    {
       DBFreePointmesh(pm);
       FREE(tmpannums);
@@ -5269,10 +5305,11 @@ db_pdb_GetPointmesh (DBfile *_dbfile, char const *objname)
 
    dtypem = PJ_InqForceSingle()?DB_FLOAT:pm->datatype;
 
-   if ((pm->coords[0] && coords_size[0] != pm->nels) ||
-       (pm->coords[1] && coords_size[1] != pm->nels) ||
-       (pm->coords[2] && coords_size[2] != pm->nels) ||
-       (pm->ghost_node_labels && gnl_size != pm->nels))
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       ((pm->coords[0] && coords_size[0] != pm->nels) ||
+        (pm->coords[1] && coords_size[1] != pm->nels) ||
+        (pm->coords[2] && coords_size[2] != pm->nels) ||
+        (pm->ghost_node_labels && gnl_size != pm->nels)))
    {
       DBFreePointmesh(pm);
       FREE(tmpannums);
@@ -5295,9 +5332,10 @@ db_pdb_GetPointmesh (DBfile *_dbfile, char const *objname)
       INIT_OBJ(&tmp_obj);
       DEFALL_OBN("gnodeno", &tmppm.gnodeno, pm->gnznodtype, &gnodeno_size);
       pm->gnodeno = 0;
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0)>=0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0)>=0)
           pm->gnodeno = tmppm.gnodeno;
-      if (pm->gnodeno && gnodeno_size != pm->nels)
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (pm->gnodeno && gnodeno_size != pm->nels))
       {
          DBFreePointmesh(pm);
          db_perror(objname, E_MALFORMED, me);
@@ -5411,14 +5449,15 @@ db_pdb_GetPointvar (DBfile *_dbfile, char const *objname)
    DEFINE_OBJ("extensive", &tmpmv.extensive, DB_INT);
    DEFINE_OBJ("missing_value", &tmpmv.missing_value, DB_DOUBLE);
 
-   if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_POINTVAR) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_POINTVAR) < 0)
       return NULL;
    if ((mv = DBAllocMeshvar()) == NULL)
       return NULL;
    *mv = tmpmv;
 
-    if (mv->nvals < 0 || (mv->nvals > 1 && (mv->nvals > NELMTS(_ptvalstr))) ||
-        mv->nels < 0 || mv->ndims < 0 || mv->ndims > 3)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (mv->nvals < 0 || (mv->nvals > 1 && (mv->nvals > NELMTS(_ptvalstr))) ||
+         mv->nels < 0 || mv->ndims < 0 || mv->ndims > 3))
     {
         DBFreeMeshvar(mv);
         db_perror(objname, E_MALFORMED, me);
@@ -5451,7 +5490,7 @@ db_pdb_GetPointvar (DBfile *_dbfile, char const *objname)
           }
       }
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0) < 0) {
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0) < 0) {
          free(sizes);
          DBFreeMeshvar(mv);
          return NULL;
@@ -5459,7 +5498,8 @@ db_pdb_GetPointvar (DBfile *_dbfile, char const *objname)
 
       if(mv->nvals == 1)
       {
-          if (mv->vals && mv->vals[0] && sizes[0] != mv->nels) {
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              (mv->vals && mv->vals[0] && sizes[0] != mv->nels)) {
              free(sizes);
              DBFreeMeshvar(mv);
              db_perror(objname, E_MALFORMED, me);
@@ -5470,7 +5510,8 @@ db_pdb_GetPointvar (DBfile *_dbfile, char const *objname)
       {
           for (i = 0; i < mv->nvals; i++)
           {
-              if (mv->vals && mv->vals[i] && sizes[i] != mv->nels) {
+              if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                  (mv->vals && mv->vals[i] && sizes[i] != mv->nels)) {
                  free(sizes);
                  DBFreeMeshvar(mv);
                  db_perror(objname, E_MALFORMED, me);
@@ -5610,7 +5651,7 @@ db_pdb_GetQuadmesh (DBfile *_dbfile, char const *objname)
 
     /* The type passed here to PJ_GetObject is NULL because quadmeshes can have
      * one of two types:  DB_COLLINEAR or DB_NONCOLLINEAR.  */
-    if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_QUADMESH) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_QUADMESH) < 0)
        return NULL;
     if ((qm = DBAllocQuadmesh()) == NULL)
        return NULL;
@@ -5618,7 +5659,8 @@ db_pdb_GetQuadmesh (DBfile *_dbfile, char const *objname)
 
     dtypem = PJ_InqForceSingle()?DB_FLOAT:qm->datatype;
 
-    if (qm->ndims < 0 || qm->ndims > NELMTS(qm->dims))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (qm->ndims < 0 || qm->ndims > NELMTS(qm->dims)))
     {
         DBFreeQuadmesh(qm);
         FREE(tmpannum);
@@ -5632,8 +5674,9 @@ db_pdb_GetQuadmesh (DBfile *_dbfile, char const *objname)
     {
         nnodes *= qm->dims[i];
         nzones *= (qm->dims[i]>0?qm->dims[i]-1:0);
-        if (qm->min_index[i] < 0 || qm->min_index[i] >= qm->dims[i] ||
-            qm->max_index[i] < 0 || qm->max_index[i] >= qm->dims[i]) {
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (qm->min_index[i] < 0 || qm->min_index[i] >= qm->dims[i] ||
+             qm->max_index[i] < 0 || qm->max_index[i] >= qm->dims[i])) {
             DBFreeQuadmesh(qm);
             FREE(tmpannum);
             FREE(tmpaznum);
@@ -5649,7 +5692,8 @@ db_pdb_GetQuadmesh (DBfile *_dbfile, char const *objname)
         {
             for (int i = 0; i < qm->ndims; i++)
             {
-                if (coords_size[i] != qm->dims[i])
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (coords_size[i] != qm->dims[i]))
                     valid = E_MALFORMED;
             }
         }
@@ -5657,18 +5701,22 @@ db_pdb_GetQuadmesh (DBfile *_dbfile, char const *objname)
         {
             for (int i = 0; i < qm->ndims; i++)
             {
-                if (coords_size[i] != nnodes)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (coords_size[i] != nnodes))
                     valid = E_MALFORMED;
             }
         }
     }
 
-    if ((DBGetDataReadMask2File(_dbfile) & DBQMGhostNodeLabels) && qm->ghost_node_labels && gnl_size != nnodes)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((DBGetDataReadMask2File(_dbfile) & DBQMGhostNodeLabels) && qm->ghost_node_labels && gnl_size != nnodes))
         valid = E_MALFORMED;
-    if ((DBGetDataReadMask2File(_dbfile) & DBQMGhostZoneLabels) && qm->ghost_zone_labels && gzl_size != nzones)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((DBGetDataReadMask2File(_dbfile) & DBQMGhostZoneLabels) && qm->ghost_zone_labels && gzl_size != nzones))
         valid = E_MALFORMED;
 
-    if (valid != E_NOERROR)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (valid != E_NOERROR))
     {
         DBFreeQuadmesh(qm);
         FREE(tmpannum);
@@ -5816,10 +5864,11 @@ db_pdb_GetQuadvar (DBfile *_dbfile, char const *objname)
    DEFALL_OBJ("label", &tmpqv.label, DB_CHAR);
    DEFALL_OBJ("units", &tmpqv.units, DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_QUADVAR) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_QUADVAR) < 0)
       return NULL;
 
-   if (tmpqv.ndims < 0 || tmpqv.ndims > NELMTS(tmpqv.dims))
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (tmpqv.ndims < 0 || tmpqv.ndims > NELMTS(tmpqv.dims)))
    {
        db_perror(objname, E_MALFORMED, me);
        return NULL;
@@ -5833,8 +5882,9 @@ db_pdb_GetQuadvar (DBfile *_dbfile, char const *objname)
       return NULL;
    *qv = tmpqv;
 
-   if (qv->nvals < 0 || qv->nvals > NELMTS(_valstr) ||
-       qv->nels < 0 || qv->mixlen < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (qv->nvals < 0 || qv->nvals > NELMTS(_valstr) ||
+        qv->nels < 0 || qv->mixlen < 0))
    {
        DBFreeQuadvar(qv);
        db_perror(objname, E_MALFORMED, me);
@@ -5867,7 +5917,7 @@ db_pdb_GetQuadvar (DBfile *_dbfile, char const *objname)
          }
       }
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0) < 0) {
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0) < 0) {
           free(sizes);
           free(mix_sizes);
           DBFreeQuadvar(qv);
@@ -5876,8 +5926,9 @@ db_pdb_GetQuadvar (DBfile *_dbfile, char const *objname)
       }
 
       for (i = 0; i < qv->nvals; i++) {
-         if ((qv->vals && qv->vals[i] && sizes[i] != qv->nels) ||
-             (qv->mixvals && qv->mixvals[i] && mix_sizes[i] != qv->mixlen)) {
+         if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+             ((qv->vals && qv->vals[i] && sizes[i] != qv->nels) ||
+              (qv->mixvals && qv->mixvals[i] && mix_sizes[i] != qv->mixlen))) {
                 free(sizes);
                 free(mix_sizes);
                 DBFreeQuadvar(qv);
@@ -6039,7 +6090,7 @@ db_pdb_GetUcdmesh (DBfile *_dbfile, char const *meshname)
        DEFALL_OBN("ghost_node_labels", &tmpum.ghost_node_labels, DB_CHAR, &gnl_size);
    DEFALL_OBJ("alt_nodenum_vars", &tmpannum, DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, meshname, &tmp_obj, DB_UCDMESH) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, meshname, &tmp_obj, DB_UCDMESH) < 0)
       return NULL;
    if ((um = DBAllocUcdmesh()) == NULL)
       return NULL;
@@ -6047,11 +6098,12 @@ db_pdb_GetUcdmesh (DBfile *_dbfile, char const *meshname)
 
    dtypem = PJ_InqForceSingle()?DB_FLOAT:um->datatype;
 
-   if ((um->ndims < 0 || um->ndims > NELMTS(um->coords) || um->nnodes < 0) ||
-       (um->coords[0] && c0size != um->nnodes) ||
-       (um->coords[1] && c1size != um->nnodes) ||
-       (um->coords[2] && c2size != um->nnodes) ||
-       (um->ghost_node_labels && gnl_size != um->nnodes))
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       ((um->ndims < 0 || um->ndims > NELMTS(um->coords) || um->nnodes < 0) ||
+        (um->coords[0] && c0size != um->nnodes) ||
+        (um->coords[1] && c1size != um->nnodes) ||
+        (um->coords[2] && c2size != um->nnodes) ||
+        (um->ghost_node_labels && gnl_size != um->nnodes)))
    {
       DBFreeUcdmesh(um);
       FREE(flname);
@@ -6091,9 +6143,10 @@ db_pdb_GetUcdmesh (DBfile *_dbfile, char const *meshname)
       INIT_OBJ(&tmp_obj);
       DEFALL_OBN("gnodeno", &tmpum.gnodeno, um->gnznodtype, &gnodeno_size);
       um->gnodeno = 0;
-      if (PJ_GetObject(dbfile->pdb, meshname, &tmp_obj, 0)>=0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, meshname, &tmp_obj, 0)>=0)
           um->gnodeno = tmpum.gnodeno;
-      if (um->gnodeno && gnodeno_size != um->nnodes) {
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (um->gnodeno && gnodeno_size != um->nnodes)) {
          DBFreeUcdmesh(um);
          FREE(flname);
          FREE(zlname);
@@ -6147,12 +6200,13 @@ db_pdb_GetUcdmesh (DBfile *_dbfile, char const *meshname)
       DEFALL_OBN("edge_beg", &tmpedges.edge_beg, DB_INT, &beg_size);
       DEFALL_OBN("edge_end", &tmpedges.edge_end, DB_INT, &end_size);
 
-      if (PJ_GetObject(dbfile->pdb, elname, &tmp_obj, 0) < 0)
+      if (PJ_GetObject(_dbfile, dbfile->pdb, elname, &tmp_obj, 0) < 0)
       {
          DBFreeUcdmesh(um);
          return NULL;
       }
-      if (tmpedges.nedges != beg_size || tmpedges.nedges != end_size)
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (tmpedges.nedges != beg_size || tmpedges.nedges != end_size))
       {
           db_perror(elname, E_MALFORMED, me);
           return NULL;
@@ -6279,14 +6333,15 @@ db_pdb_GetUcdvar (DBfile *_dbfile, char const *objname)
    DEFINE_OBJ("extensive", &tmpuv.extensive, DB_INT);
    DEFINE_OBJ("missing_value", &tmpuv.missing_value, DB_DOUBLE);
 
-   if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_UCDVAR) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_UCDVAR) < 0)
       return NULL;
    if ((uv = DBAllocUcdvar()) == NULL)
       return NULL;
    *uv = tmpuv;
 
-   if (uv->nvals < 0 || uv->nvals > NELMTS(_valstr) ||
-       uv->nels < 0 || uv->mixlen < 0 || uv->ndims < 0 || uv->ndims > 3)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (uv->nvals < 0 || uv->nvals > NELMTS(_valstr) ||
+        uv->nels < 0 || uv->mixlen < 0 || uv->ndims < 0 || uv->ndims > 3))
    {
        DBFreeUcdvar(uv);
        db_perror(objname, E_MALFORMED, me);
@@ -6317,14 +6372,15 @@ db_pdb_GetUcdvar (DBfile *_dbfile, char const *objname)
          }
       }
 
-      if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0) < 0) {
+      if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0) < 0) {
          DBFreeUcdvar(uv);
          return NULL;
       }
 
       for (i = 0; i < uv->nvals; i++) {
-          if ((uv->vals && uv->vals[i] && size1[i] != uv->nels) ||
-              (uv->mixvals && uv->mixvals[i] && size2[i] != uv->mixlen))
+          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+              ((uv->vals && uv->vals[i] && size1[i] != uv->nels) ||
+               (uv->mixvals && uv->mixvals[i] && size2[i] != uv->mixlen)))
           {
              DBFreeUcdvar(uv);
              db_perror(objname, E_MALFORMED, me);
@@ -6422,11 +6478,12 @@ db_pdb_GetCsgmesh (DBfile *_dbfile, char const *meshname)
    if (DBGetDataReadMask2File(_dbfile) & DBCSGMBoundaryNames)
        DEFALL_OBJ("bndnames", &tmpbndnames, DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, (char*) meshname, &tmp_obj, DB_CSGMESH) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, (char*) meshname, &tmp_obj, DB_CSGMESH) < 0)
       return NULL;
 
-   if (tmpcsgm.ndims < 0 || tmpcsgm.ndims > NELMTS(tmpcsgm.labels) ||
-       tmpcsgm.nbounds < 0 || tmpcsgm.lcoeffs < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (tmpcsgm.ndims < 0 || tmpcsgm.ndims > NELMTS(tmpcsgm.labels) ||
+        tmpcsgm.nbounds < 0 || tmpcsgm.lcoeffs < 0))
    {
       FREE(zlname);
       FREE(tmpbndnames);
@@ -6434,8 +6491,9 @@ db_pdb_GetCsgmesh (DBfile *_dbfile, char const *meshname)
       return NULL;
    }
 
-   if ((tmpcsgm.typeflags && tf_size != tmpcsgm.nbounds) ||
-       (tmpcsgm.bndids && bndids_size != tmpcsgm.nbounds)) {
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       ((tmpcsgm.typeflags && tf_size != tmpcsgm.nbounds) ||
+        (tmpcsgm.bndids && bndids_size != tmpcsgm.nbounds))) {
       FREE(zlname);
       FREE(tmpbndnames);
       FREE(tmpcsgm.typeflags);
@@ -6454,14 +6512,15 @@ db_pdb_GetCsgmesh (DBfile *_dbfile, char const *meshname)
         dtypem = PJ_InqForceSingle()?DB_FLOAT:tmpcsgm.datatype;
 
         DEFALL_OBN("coeffs", &tmpcsgm.coeffs, _datatypeFlagSet(dtypem), &coeffs_size);
-        if ((PJ_GetObject(dbfile->pdb, (char*) meshname, &tmp_obj, 0) < 0) ||
-            (tmpcsgm.coeffs && coeffs_size != lcoeffs)) {
+        if ((PJ_GetObject(_dbfile, dbfile->pdb, (char*) meshname, &tmp_obj, 0) < 0) ||
+            (!DBGetDisableMalformedChecksFile(_dbfile) &&
+             ((tmpcsgm.coeffs && coeffs_size != lcoeffs)))) {
            FREE(zlname);
            FREE(tmpbndnames);
            FREE(tmpcsgm.typeflags);
            FREE(tmpcsgm.bndids);
            FREE(tmpcsgm.coeffs);
-           db_perror(meshname, E_MALFORMED, me);
+           db_perror(meshname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
            return NULL;
         }
     }
@@ -6471,7 +6530,8 @@ db_pdb_GetCsgmesh (DBfile *_dbfile, char const *meshname)
         int cnt = -1;
         char **strArray = DBStringListToStringArray(tmpbndnames, &cnt, !skipFirstSemicolon);
         FREE(tmpbndnames);
-        if (strArray && cnt != tmpcsgm.nbounds) {
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && cnt != tmpcsgm.nbounds)) {
            DBFreeStringArray(strArray, cnt);
            FREE(zlname);
            FREE(tmpcsgm.typeflags);
@@ -6551,13 +6611,14 @@ db_pdb_GetCsgvar (DBfile *_dbfile, char const *objname)
    DEFALL_OBJ("region_pnames", &rpnames, DB_CHAR);
    DEFINE_OBJ("missing_value", &tmpcsgv.missing_value, DB_DOUBLE);
 
-   if (PJ_GetObject(dbfile->pdb, (char*) objname, &tmp_obj, DB_CSGVAR) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, (char*) objname, &tmp_obj, DB_CSGVAR) < 0)
       return NULL;
    if ((csgv = DBAllocCsgvar()) == NULL)
       return NULL;
    *csgv = tmpcsgv;
 
-   if (csgv->nvals < 0 || csgv->nvals > NELMTS(_valstr) || csgv->nels < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (csgv->nvals < 0 || csgv->nvals > NELMTS(_valstr) || csgv->nels < 0))
    {
        DBFreeCsgvar(csgv);
        db_perror(objname, E_MALFORMED, me);
@@ -6581,14 +6642,15 @@ db_pdb_GetCsgvar (DBfile *_dbfile, char const *objname)
          DEFALL_OBN(_valstr[i], &csgv->vals[i], _datatypeFlagSet(dtypem), &sizes[i]);
       }
 
-      if (PJ_GetObject(dbfile->pdb, (char*) objname, &tmp_obj, 0) < 0) {
+      if (PJ_GetObject(_dbfile, dbfile->pdb, (char*) objname, &tmp_obj, 0) < 0) {
          free(sizes);
          DBFreeCsgvar(csgv);
          return NULL;
       }
 
       for (i = 0; i < csgv->nvals; i++) {
-         if (csgv->vals[i] && sizes[i] != csgv->nels) {
+         if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+             (csgv->vals[i] && sizes[i] != csgv->nels)) {
             free(sizes);
             DBFreeCsgvar(csgv);
             db_perror(objname, E_MALFORMED, me);
@@ -6676,27 +6738,29 @@ db_pdb_GetFacelist(DBfile *_dbfile, char const *objname)
         DEFALL_OBN("zoneno", &tmpfl.zoneno, DB_INT, &znosize);
     }
 
-    if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_FACELIST) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_FACELIST) < 0)
        return NULL;
     if ((fl = DBAllocFacelist()) == NULL)
        return NULL;
     *fl = tmpfl;
 
-    if (fl->ndims < 0 || fl->ndims > 3 || fl->nfaces < 0 ||
-        fl->lnodelist < 0 || fl->nshapes < 0 || fl->ntypes < 0)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (fl->ndims < 0 || fl->ndims > 3 || fl->nfaces < 0 ||
+         fl->lnodelist < 0 || fl->nshapes < 0 || fl->ntypes < 0))
     {
         DBFreeFacelist(fl);
         db_perror(objname, E_MALFORMED, me);
         return NULL;
     }
 
-    if ((fl->nodelist && nlsize != fl->lnodelist) ||
-        (fl->shapecnt && shcntsize != fl->nshapes) ||
-        (fl->shapesize && shszsize != fl->nshapes) ||
-        (fl->typelist && tlsize != fl->nshapes) ||
-        (fl->types && tsize != fl->nfaces) ||
-        (fl->nodeno && nnosize != fl->lnodelist) ||
-        (fl->zoneno && znosize != fl->nfaces))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((fl->nodelist && nlsize != fl->lnodelist) ||
+         (fl->shapecnt && shcntsize != fl->nshapes) ||
+         (fl->shapesize && shszsize != fl->nshapes) ||
+         (fl->typelist && tlsize != fl->nshapes) ||
+         (fl->types && tsize != fl->nfaces) ||
+         (fl->nodeno && nnosize != fl->lnodelist) ||
+         (fl->zoneno && znosize != fl->nfaces)))
     {
         DBFreeFacelist(fl);
         db_perror(objname, E_MALFORMED, me);
@@ -6785,14 +6849,15 @@ db_pdb_GetZonelist(DBfile *_dbfile, char const *objname)
         DEFALL_OBN("ghost_zone_labels", &tmpzl.ghost_zone_labels, DB_CHAR, &gzl_size);
     DEFALL_OBJ("alt_zonenum_vars", &tmpaznum, DB_CHAR);
 
-    if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_ZONELIST) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_ZONELIST) < 0)
        return NULL;
     if ((zl = DBAllocZonelist()) == NULL)
        return NULL;
     *zl = tmpzl;
 
-    if (zl->ndims < 0 || zl->ndims > 3 || zl->nzones < 0 ||
-        zl->lnodelist < 0 || zl->nshapes < 0)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (zl->ndims < 0 || zl->ndims > 3 || zl->nzones < 0 ||
+         zl->lnodelist < 0 || zl->nshapes < 0))
     {
         DBFreeZonelist(zl);
         FREE(tmpaznum);
@@ -6800,12 +6865,13 @@ db_pdb_GetZonelist(DBfile *_dbfile, char const *objname)
         return NULL;
     }
 
-    if ((zl->shapecnt && shcnt_size != zl->nshapes) ||
-        (zl->shapesize && shsize_size != zl->nshapes) ||
-        (zl->shapetype && shtype_size != zl->nshapes) ||
-        (zl->nodelist && nl_size != zl->lnodelist) ||
-        (zl->zoneno && zoneno_size != zl->nzones) ||
-        (zl->ghost_zone_labels && gzl_size != zl->nzones))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((zl->shapecnt && shcnt_size != zl->nshapes) ||
+         (zl->shapesize && shsize_size != zl->nshapes) ||
+         (zl->shapetype && shtype_size != zl->nshapes) ||
+         (zl->nodelist && nl_size != zl->lnodelist) ||
+         (zl->zoneno && zoneno_size != zl->nzones) ||
+         (zl->ghost_zone_labels && gzl_size != zl->nzones)))
     {
         DBFreeZonelist(zl);
         FREE(tmpaznum);
@@ -6826,9 +6892,10 @@ db_pdb_GetZonelist(DBfile *_dbfile, char const *objname)
        INIT_OBJ(&tmp_obj);
        DEFALL_OBN("gzoneno", &tmpzl.gzoneno, zl->gnznodtype, &gzoneno_size);
        zl->gzoneno = 0;
-       if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0)>=0)
+       if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0)>=0)
            zl->gzoneno = tmpzl.gzoneno; 
-       if (zl->gzoneno && gzoneno_size != zl->nzones) {
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (zl->gzoneno && gzoneno_size != zl->nzones)) {
           DBFreeZonelist(zl);
           db_perror(objname, E_MALFORMED, me);
           return NULL;
@@ -6838,8 +6905,9 @@ db_pdb_GetZonelist(DBfile *_dbfile, char const *objname)
     zl->min_index = lo_offset;
     zl->max_index = zl->nzones - hi_offset - 1;
 
-    if (zl->min_index < 0 || zl->min_index >= zl->nzones ||
-        zl->max_index < 0 || zl->max_index >= zl->nzones)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (zl->min_index < 0 || zl->min_index >= zl->nzones ||
+         zl->max_index < 0 || zl->max_index >= zl->nzones))
     {
         DBFreeZonelist(zl);
         db_perror(objname, E_MALFORMED, me);
@@ -6943,7 +7011,7 @@ db_pdb_GetPHZonelist(DBfile *_dbfile, char const *objname)
        DEFALL_OBN("ghost_zone_labels", &tmpphzl.ghost_zone_labels, DB_CHAR, &gzlsize);
     DEFALL_OBJ("alt_zonenum_vars", &tmpaznum, DB_CHAR);
 
-    if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, DB_PHZONELIST) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, DB_PHZONELIST) < 0)
        return NULL;
     if ((phzl = DBAllocPHZonelist()) == NULL)
        return NULL;
@@ -6952,10 +7020,11 @@ db_pdb_GetPHZonelist(DBfile *_dbfile, char const *objname)
     maxoff = phzl->nzones;
     if (!phzl->facecnt && !phzl->facelist) maxoff = phzl->nfaces; /* 2D */
 
-    if (phzl->nfaces < 0 || phzl->lnodelist < 0 ||
-        phzl->nzones < 0 || phzl->lfacelist < 0 ||
-        phzl->lo_offset < 0 || phzl->lo_offset >= maxoff ||
-        phzl->hi_offset < 0 || phzl->hi_offset >= maxoff)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (phzl->nfaces < 0 || phzl->lnodelist < 0 ||
+         phzl->nzones < 0 || phzl->lfacelist < 0 ||
+         phzl->lo_offset < 0 || phzl->lo_offset >= maxoff ||
+         phzl->hi_offset < 0 || phzl->hi_offset >= maxoff))
     {
         DBFreePHZonelist(phzl);
         FREE(tmpaznum);
@@ -6963,13 +7032,14 @@ db_pdb_GetPHZonelist(DBfile *_dbfile, char const *objname)
         return NULL;
     }
 
-    if ((phzl->nodecnt && ncntsize != phzl->nfaces) ||
-        (phzl->nodelist && nlsize != phzl->lnodelist) ||
-        (phzl->extface && efsize != phzl->nfaces) ||
-        (phzl->facecnt && fcntsize != phzl->nzones) ||
-        (phzl->facelist && flsize != phzl->lfacelist) ||
-        (phzl->zoneno && znosize != phzl->nzones) ||
-        (phzl->ghost_zone_labels && gzlsize != phzl->nzones))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((phzl->nodecnt && ncntsize != phzl->nfaces) ||
+         (phzl->nodelist && nlsize != phzl->lnodelist) ||
+         (phzl->extface && efsize != phzl->nfaces) ||
+         (phzl->facecnt && fcntsize != phzl->nzones) ||
+         (phzl->facelist && flsize != phzl->lfacelist) ||
+         (phzl->zoneno && znosize != phzl->nzones) ||
+         (phzl->ghost_zone_labels && gzlsize != phzl->nzones)))
     {
         DBFreePHZonelist(phzl);
         FREE(tmpaznum);
@@ -6990,9 +7060,10 @@ db_pdb_GetPHZonelist(DBfile *_dbfile, char const *objname)
        INIT_OBJ(&tmp_obj);
        DEFALL_OBN("gzoneno", &tmpphzl.gzoneno, phzl->gnznodtype, &gzoneno_size);
        phzl->gzoneno = 0;
-       if (PJ_GetObject(dbfile->pdb, objname, &tmp_obj, 0)>=0)
+       if (PJ_GetObject(_dbfile, dbfile->pdb, objname, &tmp_obj, 0)>=0)
            phzl->gzoneno = tmpphzl.gzoneno;
-       if (phzl->gzoneno && gzoneno_size != phzl->nzones) {
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (phzl->gzoneno && gzoneno_size != phzl->nzones)) {
           DBFreePHZonelist(phzl);
           db_perror(objname, E_MALFORMED, me);
           return NULL;
@@ -7060,13 +7131,14 @@ db_pdb_GetCSGZonelist(DBfile *_dbfile, char const *objname)
         DEFALL_OBJ("zonenames", &tmpznames, DB_CHAR);
     DEFALL_OBJ("alt_zonenum_vars", &tmpaznums, DB_CHAR);
 
-    if (PJ_GetObject(dbfile->pdb, (char*) objname, &tmp_obj, DB_CSGZONELIST) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, (char*) objname, &tmp_obj, DB_CSGZONELIST) < 0)
        return NULL;
     if ((zl = DBAllocCSGZonelist()) == NULL)
        return NULL;
     *zl = tmpzl;
 
-    if (zl->nregs < 0 || zl->nzones < 0 || zl->lxform < 0)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (zl->nregs < 0 || zl->nzones < 0 || zl->lxform < 0))
     {
        FREE(tmprnames);
        FREE(tmpznames);
@@ -7076,10 +7148,11 @@ db_pdb_GetCSGZonelist(DBfile *_dbfile, char const *objname)
        return NULL;
     }
 
-    if ((zl->leftids && lids_size != zl->nregs) ||
-        (zl->rightids && rids_size != zl->nregs) ||
-        (zl->typeflags && tf_size != zl->nregs) ||
-        (zl->zonelist && zl_size != zl->nzones))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        ((zl->leftids && lids_size != zl->nregs) ||
+         (zl->rightids && rids_size != zl->nregs) ||
+         (zl->typeflags && tf_size != zl->nregs) ||
+         (zl->zonelist && zl_size != zl->nzones)))
     {
        FREE(tmprnames);
        FREE(tmpznames);
@@ -7099,14 +7172,15 @@ db_pdb_GetCSGZonelist(DBfile *_dbfile, char const *objname)
         INIT_OBJ(&tmp_obj);
    
         DEFALL_OBN("xform", &zl->xform, _datatypeFlagSet(dtypem), &xform_size);
-        if ((PJ_GetObject(dbfile->pdb, (char*) objname, &tmp_obj, 0) < 0) ||
-            (zl->xform && xform_size != zl->lxform))
+        if ((PJ_GetObject(_dbfile, dbfile->pdb, (char*) objname, &tmp_obj, 0) < 0) ||
+            (!DBGetDisableMalformedChecksFile(_dbfile) &&
+             ((zl->xform && xform_size != zl->lxform))))
         {
             FREE(tmprnames);
             FREE(tmpznames);
             FREE(tmpaznums);
             DBFreeCSGZonelist(zl);
-            db_perror(objname, E_MALFORMED, me);
+            db_perror(objname, DBGetDisableMalformedChecksFile(_dbfile) ? E_CALLFAIL : E_MALFORMED, me);
             return NULL;
         }
     }
@@ -7116,7 +7190,8 @@ db_pdb_GetCSGZonelist(DBfile *_dbfile, char const *objname)
         int cnt = -1;
         char **strArray = DBStringListToStringArray(tmprnames, &cnt, !skipFirstSemicolon);
         FREE(tmprnames);
-        if (strArray && cnt != zl->nregs)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && cnt != zl->nregs))
         {
             DBFreeStringArray(strArray, cnt);
             FREE(tmpznames);
@@ -7133,7 +7208,8 @@ db_pdb_GetCSGZonelist(DBfile *_dbfile, char const *objname)
         int cnt = -1;
         char **strArray = DBStringListToStringArray(tmpznames, &cnt, !skipFirstSemicolon);
         FREE(tmpznames);
-        if (strArray && cnt != zl->nzones)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && cnt != zl->nzones))
         {
             DBFreeStringArray(strArray, cnt);
             FREE(tmpaznums);
@@ -7335,7 +7411,7 @@ db_pdb_InqMeshname (DBfile *_dbfile, char const *vname, char *mname)
    DBfile_pdb    *dbfile = (DBfile_pdb *) _dbfile;
    void          *v;
 
-   if ((v = PJ_GetComponent(dbfile->pdb, vname, "meshid"))) {
+   if ((v = PJ_GetComponent(_dbfile, dbfile->pdb, vname, "meshid"))) {
       if (mname)
          strcpy(mname, (char *)v);
       FREE(v);
@@ -7981,7 +8057,7 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    DEFALL_OBJ("mrgvar_onames", &mrgv_onames, DB_CHAR);
    DEFALL_OBJ("mrgvar_rnames", &mrgv_rnames, DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, DB_MRGTREE) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, DB_MRGTREE) < 0)
       return NULL;
 
    tree = (DBmrgtree *) calloc(1,sizeof(DBmrgtree));
@@ -7991,9 +8067,10 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    tree->cwr = 0;
    num_nodes = tree->num_nodes;
 
-   if (num_nodes < 0 || num_nodes > INT_MAX/6 ||
-       (num_nodes > 0 && (root < 0 || root >= num_nodes)) ||
-       (num_nodes > 0 && (!intArray || scalars_size != num_nodes*6)))
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (num_nodes < 0 || num_nodes > INT_MAX/6 ||
+        (num_nodes > 0 && (root < 0 || root >= num_nodes)) ||
+        (num_nodes > 0 && (!intArray || scalars_size != num_nodes*6))))
    {
       DBFreeMrgtree(tree);
       FREE(intArray);
@@ -8016,9 +8093,10 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
       int nsegs = intArray[i*6+3];
       int nchildren = intArray[i*6+4];
       int parent = intArray[i*6+5];
-      if (narray < 0 || nsegs < 0 || nchildren < 0 ||
-          parent < -1 || parent >= num_nodes ||
-          (narray && nsegs > INT_MAX/narray))
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (narray < 0 || nsegs < 0 || nchildren < 0 ||
+           parent < -1 || parent >= num_nodes ||
+           (narray && nsegs > INT_MAX/narray)))
       {
          DBFreeMrgtree(tree);
          FREE(intArray);
@@ -8050,13 +8128,14 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the node 'name' member */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBJ("name", &s, DB_CHAR);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    if (s)
    {
        int cnt = -1;
        strArray = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
        FREE(s);
-       if (strArray && cnt != num_nodes)
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (strArray && cnt != num_nodes))
        {
            free(tree); /* DBFreeMrgtree(tree) not safe to call */
            for (i = 0; i < num_nodes; i++) free(ltree[i]);
@@ -8075,7 +8154,7 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the node 'names' member */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBJ("names", &s, DB_CHAR);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    if (s)
    {
        int cnt = -1;
@@ -8099,7 +8178,8 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
                n++;
            }
        }
-       if (n != cnt)
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (n != cnt))
        {
            free(tree); /* DBFreeMrgtree(tree) not safe to call */
            for (i = 0; i < num_nodes; i++) free(ltree[i]);
@@ -8116,13 +8196,14 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the maps_name data */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBJ("maps_name", &s, DB_CHAR);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    if (s)
    {
        int cnt = -1;
        strArray = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
        FREE(s);
-       if (cnt != num_nodes)
+       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+           (cnt != num_nodes))
        {
            free(tree); /* DBFreeMrgtree(tree) not safe to call */
            for (i = 0; i < num_nodes; i++) free(ltree[i]);
@@ -8141,7 +8222,7 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the map segment id data */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBN("seg_ids", &intArray, DB_INT, &seg_ids_size);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    for (i = 0, n = 0; i < num_nodes && n < seg_ids_size; i++)
    {
        int ns = ltree[i]->nsegs*(ltree[i]->narray?ltree[i]->narray:1);
@@ -8153,7 +8234,8 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
        }
    }
    FREE(intArray);
-   if (n != seg_ids_size)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (n != seg_ids_size))
    {
        db_perror(mrgtree_name, E_MALFORMED, me);
        return NULL;
@@ -8162,7 +8244,7 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the map segment len data */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBN("seg_lens", &intArray, DB_INT, &seg_lens_size);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    for (i = 0, n = 0; i < num_nodes && n < seg_lens_size; i++)
    {
        int ns = ltree[i]->nsegs*(ltree[i]->narray?ltree[i]->narray:1);
@@ -8174,7 +8256,8 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
        }
    }
    FREE(intArray);
-   if (n != seg_lens_size)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (n != seg_lens_size))
    {
        db_perror(mrgtree_name, E_MALFORMED, me);
        return NULL;
@@ -8183,7 +8266,7 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the map segment type data */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBN("seg_types", &intArray, DB_INT, &seg_types_size);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    for (i = 0, n = 0; i < num_nodes && n < seg_types_size; i++)
    {
        int ns = ltree[i]->nsegs*(ltree[i]->narray?ltree[i]->narray:1);
@@ -8195,7 +8278,8 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
        }
    }
    FREE(intArray);
-   if (n != seg_types_size)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (n != seg_types_size))
    {
        db_perror(mrgtree_name, E_MALFORMED, me);
        return NULL;
@@ -8204,7 +8288,7 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
    /* read the child ids */
    INIT_OBJ(&tmp_obj);
    DEFALL_OBN("children", &intArray, DB_INT, &children_size);
-   PJ_GetObject(dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
+   PJ_GetObject(_dbfile, dbfile->pdb, (char*)mrgtree_name, &tmp_obj, 0);
    for (i = 0, n = 0; i < num_nodes && n < children_size; i++)
    {
        int nc = ltree[i]->num_children;
@@ -8216,7 +8300,8 @@ db_pdb_GetMrgtree(DBfile *_dbfile, char const *mrgtree_name)
        }
    }
    FREE(intArray);
-   if (n != children_size)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (n != children_size))
    {
        db_perror(mrgtree_name, E_MALFORMED, me);
        return NULL;
@@ -8281,7 +8366,7 @@ db_pdb_GetGroupelmap(DBfile *_dbfile, char const *name)
     DEFALL_OBN("frac_lengths",    &fracLengths,           DB_INT,   &fraclens_size);
     DEFALL_OBN("segment_fracs",   &fracsArray, _datatypeFlagSet(DB_FLOAT), &segfracs_size);
 
-    if (PJ_GetObject(dbfile->pdb, (char*)name, &tmp_obj, DB_GROUPELMAP) < 0)
+    if (PJ_GetObject(_dbfile, dbfile->pdb, (char*)name, &tmp_obj, DB_GROUPELMAP) < 0)
         return NULL;
 
     gm = (DBgroupelmap*) calloc(1,sizeof(DBgroupelmap));
@@ -8307,13 +8392,14 @@ db_pdb_GetGroupelmap(DBfile *_dbfile, char const *name)
         }
     }
 
-    if (seglens_size < 0 || segids_size < 0 || segdata_size < 0 || fraclens_size < 0 ||
-        segfracs_size < 0 || gm->num_segments < 0 || 
-        gm->num_segments != grptypes_size ||
-        gm->num_segments != seglens_size ||
-        (gm->segment_ids && gm->num_segments != segids_size) ||
-        (fraclens_size > 0 && gm->num_segments != fraclens_size) ||
-        (fracsArray && !(tmpgm.fracs_data_type == DB_FLOAT || tmpgm.fracs_data_type == DB_DOUBLE)))
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (seglens_size < 0 || segids_size < 0 || segdata_size < 0 || fraclens_size < 0 ||
+         segfracs_size < 0 || gm->num_segments < 0 || 
+         gm->num_segments != grptypes_size ||
+         gm->num_segments != seglens_size ||
+         (gm->segment_ids && gm->num_segments != segids_size) ||
+         (fraclens_size > 0 && gm->num_segments != fraclens_size) ||
+         (fracsArray && !(tmpgm.fracs_data_type == DB_FLOAT || tmpgm.fracs_data_type == DB_DOUBLE))))
     {
         free(gm); /* DBFreeGroupelmap(gm) not safe here. A bit of leak ok. */
         FREE(segData);
@@ -8327,7 +8413,8 @@ db_pdb_GetGroupelmap(DBfile *_dbfile, char const *name)
     {
         int sl = gm->segment_lengths[i];
 
-        if (sl < 0 || sl > segdata_size - tot_len)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (sl < 0 || sl > segdata_size - tot_len))
         {
             free(gm); /* DBFreeGroupelmap(gm) not safe here. A bit of leak ok. */
             FREE(segData);
@@ -8340,7 +8427,8 @@ db_pdb_GetGroupelmap(DBfile *_dbfile, char const *name)
         tot_len += sl;
     }
 
-    if (tot_len != segdata_size)
+    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+        (tot_len != segdata_size))
     {
         free(gm); /* DBFreeGroupelmap(gm) not safe here. A bit of leak ok. */
         FREE(segData);
@@ -8372,7 +8460,8 @@ db_pdb_GetGroupelmap(DBfile *_dbfile, char const *name)
         {
             int sl = fracLengths[i];
 
-            if (sl < 0 || sl > segfracs_size - tot_len)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (sl < 0 || sl > segfracs_size - tot_len))
             {
                 free(gm); /* DBFreeGroupelmap(gm) not safe here. A bit of leak ok. */
                 FREE(fracLengths);
@@ -8384,7 +8473,8 @@ db_pdb_GetGroupelmap(DBfile *_dbfile, char const *name)
             tot_len += sl;
         }
 
-        if (tot_len != segfracs_size)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (tot_len != segfracs_size))
         {
             free(gm); /* DBFreeGroupelmap(gm) not safe here. A bit of leak ok. */
             FREE(segData);
@@ -8477,13 +8567,14 @@ db_pdb_GetMrgvar(DBfile *_dbfile, char const *objname)
    DEFALL_OBJ("compnames", &cnames, DB_CHAR);
    DEFALL_OBJ("reg_pnames", &rpnames, DB_CHAR);
 
-   if (PJ_GetObject(dbfile->pdb, (char*)objname, &tmp_obj, DB_MRGVAR) < 0)
+   if (PJ_GetObject(_dbfile, dbfile->pdb, (char*)objname, &tmp_obj, DB_MRGVAR) < 0)
       return NULL;
    mrgv = (DBmrgvar *) calloc(1, sizeof(DBmrgvar));
    *mrgv = tmpmrgv;
 
-   if (mrgv->ncomps < 0 || mrgv->ncomps > NELMTS(_valstr) ||
-       mrgv->nregns < 0)
+   if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       (mrgv->ncomps < 0 || mrgv->ncomps > NELMTS(_valstr) ||
+        mrgv->nregns < 0))
    {
        FREE(cnames);
        FREE(rpnames);
@@ -8503,7 +8594,7 @@ db_pdb_GetMrgvar(DBfile *_dbfile, char const *objname)
       DEFALL_OBN(_valstr[i], &mrgv->data[i], _datatypeFlagSet(dtypem), &sizes[i]);
    }
 
-   if (PJ_GetObject(dbfile->pdb, (char*)objname, &tmp_obj, 0) < 0) {
+   if (PJ_GetObject(_dbfile, dbfile->pdb, (char*)objname, &tmp_obj, 0) < 0) {
       FREE(sizes);
       FREE(cnames);
       FREE(rpnames);
@@ -8512,7 +8603,8 @@ db_pdb_GetMrgvar(DBfile *_dbfile, char const *objname)
    }
 
    for (i = 0; i < mrgv->ncomps; i++) {
-      if (mrgv->data[i] && sizes[i] != mrgv->nregns) {
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (mrgv->data[i] && sizes[i] != mrgv->nregns)) {
          FREE(sizes);
          FREE(cnames);
          FREE(rpnames);
@@ -8529,7 +8621,8 @@ db_pdb_GetMrgvar(DBfile *_dbfile, char const *objname)
       int cnt = -1;
       mrgv->compnames = DBStringListToStringArray(cnames, &cnt, !skipFirstSemicolon);
       FREE(cnames);
-      if (mrgv->compnames && cnt != mrgv->ncomps) {
+      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          (mrgv->compnames && cnt != mrgv->ncomps)) {
          FREE(rpnames);
          free(mrgv); /* DBFreeMrgvar(mrgv) not safe */
          db_perror(objname, E_MALFORMED, me);
