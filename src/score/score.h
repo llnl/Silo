@@ -311,16 +311,16 @@ typedef union u_SC_address {
    char 	*memaddr;
 } SC_address ;
 
-typedef FILE *	(*PFfopen)(char*,char*);
-typedef long 	(*PFftell)(void*);
-typedef size_t	(*PFfread)(lite_SC_byte*,size_t,size_t,void*);
-typedef size_t	(*PFfwrite)(void*,size_t,size_t,void*);
-typedef int	(*PFsetvbuf)(void*,char*,int,size_t);
-typedef int	(*PFfclose)(void*);
-typedef int	(*PFfseek)(void*,long,int);
-typedef int	(*PFfprintf)(void*,char*,...);
-typedef int	(*PFungetc)(int,void*);
-typedef int	(*PFfflush)(void*);
+typedef FILE *	(*PFfopen)(const char*,const char*);
+typedef long 	(*PFftell)(FILE*);
+typedef size_t	(*PFfread)(void*,size_t,size_t,FILE*);
+typedef size_t	(*PFfwrite)(const void*,size_t,size_t,FILE*);
+typedef int	(*PFsetvbuf)(FILE*,char*,int,size_t);
+typedef int	(*PFfclose)(FILE*);
+typedef int	(*PFfseek)(FILE*,long,int);
+typedef int	(*PFfprintf)(FILE*,const char*,...);
+typedef int	(*PFungetc)(int,FILE*);
+typedef int	(*PFfflush)(FILE*);
 
 /*--------------------------------------------------------------------------*/
 /*                         VARIABLE DECLARATIONS                            */
