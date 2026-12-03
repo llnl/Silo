@@ -21,7 +21,8 @@ In most cases, `E_MALFORMED` during any `DBGetXxx()` method indicates a legitima
 Where reasonably possible, the right action is to correct the malformed objects, sometimes by simply editing the file with Silo's browser.
 
 When correction is not reasonably possible, or when the problem is in Silo's malformed object detection logic itself, callers can disable these checks using [`DBSetDisableMalformedChecks()`](#dbsetdisablemalformedchecks) or [`DBSetDisableMalformedChecksFile()`](#dbsetdisablemalformedchecksfile).
-As a best practice, disable checks only for reads of the specific affected objects and restore the previous setting immediately afterward.
+
+As a best practice, checks should be disabled only for reads of the specific affected objects and restored to the previous setting immediately afterward.
 Disabling checks can expose applications to memory safety and security vulnerabilities.
 :::
 
