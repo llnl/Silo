@@ -151,7 +151,7 @@ check_malformed()
     # Confirm we can read the object fine as is. Read it "normally" and with lowlevel 1 (-l 1)
     echo ""
     echo "Confirm read of valid object..." >&2
-    $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename >&2
+    $browser -q --proper-exit-code --enable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename >&2
     [ $? -eq 0 ] || {
         echo "ERROR: expected valid high-level read for $dirname/$objname before corrupting with $cname_assign in $aof_file" >&2
         rm -f $malformed_filename
@@ -182,7 +182,7 @@ check_malformed()
     # Now, try to display that corrupted object in a new browser instance
     echo ""
     echo "Confirm malformed error triggered on corrupted object..." >&2
-    $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename
+    $browser -q --proper-exit-code --enable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename
     result=$?
     [ $result -eq $ecode ] || {
         echo "ERROR: expected E_MALFORMED ($e_malformed_code) but got $result for $dirname/$objname after $cname_assign in $aof_file" >&2
@@ -190,6 +190,20 @@ check_malformed()
         had_error=1
         return
     }
+
+    # Repeat the high-level read with malformed checks disabled. A crash or
+    # other read failure is allowed, but E_MALFORMED must not be reported.
+    # Capture stderr as well, since a later crash could mask the error code.
+    echo ""
+    echo "Confirm malformed checks can be disabled..." >&2
+    (ulimit -c 0; $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    result=$?
+    cat "$malformed_filename.err" >&2
+    if [ "$result" -eq "$e_malformed_code" ] || grep -q 'Malformed file object' "$malformed_filename.err"; then
+        echo "ERROR: E_MALFORMED reported with checks disabled for $dirname/$objname after $cname_assign in $aof_file" >&2
+        had_error=1
+    fi
+    rm -f "$malformed_filename.err"
 }
 
 #

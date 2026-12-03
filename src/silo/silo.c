@@ -318,6 +318,7 @@ static void const *db_static_void_ptr_not_set = (void*) "db_static_void_ptr_not_
     0,     /* compatability mode */                  \
     0,     /* evalNameschemes */                     \
     2048,  /* smallArrayByteSize */                  \
+    FALSE, /* disableMalformedChecks */             \
     {      /* file options sets [32 of them] */      \
         0, 0, 0, 0, 0, 0, 0, 0,                      \
 	0, 0, 0, 0, 0, 0, 0, 0,                      \
@@ -2595,6 +2596,7 @@ PUBLIC Typ DBGet ## NM ## File(DBfile *f)                       \
 
 /* Define global and file-level set/get property methods */
 DB_SETGET(int, AllowOverwrites, allowOverwrites, DB_INTBOOL_NOT_SET) 
+DB_SETGET(int, DisableMalformedChecks, disableMalformedChecks, DB_INTBOOL_NOT_SET)
 DB_SETGET(int, AllowEmptyObjects, allowEmptyObjects, DB_INTBOOL_NOT_SET) 
 DB_SETGET(int, EnableChecksums, enableChecksums, DB_INTBOOL_NOT_SET) 
 DB_SETGET(int, FriendlyHDF5Names, enableFriendlyHDF5Names, DB_INTBOOL_NOT_SET) 
@@ -4165,6 +4167,7 @@ db_InitFileGlobals(DBfile *dbfile, int mode)
        that particular behavior is governed by the file */
     INHERIT_SILO_GLOBAL(dataReadMask,            DB_MASK_NOT_SET);
     INHERIT_SILO_GLOBAL(allowOverwrites,         DB_INTBOOL_NOT_SET);
+    INHERIT_SILO_GLOBAL(disableMalformedChecks,  DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(allowOverwrites,         DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(allowEmptyObjects,       DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(enableChecksums,         DB_INTBOOL_NOT_SET);
