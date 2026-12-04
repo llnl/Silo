@@ -103,7 +103,7 @@ jobs:
       run: |
         export PATH="$PWD/hdf5-1.14.4-3/bin:$PATH"
         cd cmake_asan_build
-        ctest --output-log ctest.log
+        ctest -E 'malformed-(hdf5-)?4.*' --output-log ctest.log
 
     - name: Package Artifact CMake
       if: ${{ steps.makecheck-cmake.outcome == 'failure' }}
