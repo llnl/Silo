@@ -772,7 +772,9 @@ if(NOT WIN32)
     add_test(NAME malformed-4.10 COMMAND "${silo_test_output_dir}/malformed.sh" DB_PDB all_objects_4102)
     add_test(NAME malformed-4.11 COMMAND "${silo_test_output_dir}/malformed.sh" DB_PDB all_objects_4111)
     set_tests_properties(malformed malformed-4.6 malformed-4.7 malformed-4.8 malformed-4.9 malformed-4.10 malformed-4.11
-        PROPERTIES ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
+        PROPERTIES
+            ENVIRONMENT "SILO_BUILD_FOR_ASAN=${SILO_BUILD_FOR_ASAN}"
+            ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
 
     if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
         add_test(NAME malformed-hdf5 COMMAND "${silo_test_output_dir}/malformed.sh" DB_HDF5)
@@ -784,7 +786,9 @@ if(NOT WIN32)
         add_test(NAME malformed-hdf5-4.10 COMMAND "${silo_test_output_dir}/malformed.sh" DB_HDF5 all_objects_4102)
         add_test(NAME malformed-hdf5-4.11 COMMAND "${silo_test_output_dir}/malformed.sh" DB_HDF5 all_objects_4111)
         set_tests_properties(malformed-hdf5 malformed-hdf5-4.6 malformed-hdf5-4.7 malformed-hdf5-4.8 malformed-hdf5-4.9 malformed-hdf5-4.10 malformed-hdf5-4.11
-            PROPERTIES ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
+            PROPERTIES
+                ENVIRONMENT "SILO_BUILD_FOR_ASAN=${SILO_BUILD_FOR_ASAN}"
+                ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
     endif()
 
 endif()

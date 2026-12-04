@@ -191,6 +191,11 @@ check_malformed()
         return
     }
 
+    # Skip deliberately unsafe reads in ASAN builds.
+    if [ "$SILO_BUILD_FOR_ASAN" = "ON" ]; then
+        return
+    fi
+
     # Repeat the high-level read with malformed checks disabled. A crash or
     # other read failure is allowed, but E_MALFORMED must not be reported.
     # Capture stderr as well, since a later crash could mask the error code.
