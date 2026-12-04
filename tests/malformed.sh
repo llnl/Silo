@@ -201,7 +201,11 @@ check_malformed()
     # Capture stderr as well, since a later crash could mask the error code.
     echo ""
     echo "Confirm malformed checks can be disabled..." >&2
-    (ulimit -c 0; $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    if [ "$(uname)" = "Darwin" ]; then
+        (ulimit -c 0; $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    else
+        (ulimit -c 0; timeout -k 10s 30s $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    fi
     result=$?
     cat "$malformed_filename.err" >&2
     if [ "$result" -eq "$e_malformed_code" ] || grep -q 'Malformed file object' "$malformed_filename.err"; then
