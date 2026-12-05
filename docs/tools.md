@@ -1,14 +1,14 @@
 # Silo Command-Line and Interactive Tools
 
-Silo includes tools for inspecting scientific data files without writing an application using the Silo API.
-The command-line browser can also compare and edit existing files.
-The tools available in an installation depend on how Silo was built.
+Silo includes tools for inspecting scientific data files textually.
+These are the `browser` and `silex` tools.
+Because `silex` requies a Qt GUI and supporting libraries, it is not always available in a given Silo installation whereas Silo's `browser` tool is always available unless explicitly disabled during configuration.
+Silo's `browser` can also compare and edit objects in files.
 
 ## The Silo Browser
 
-The `browser` utility provides an interactive command interpreter for Silo files.
-It can display objects, inspect their types and components, compare files and modify existing data.
-This chapter draws on the original *Silo Browser User Manual* by Robb Matzke (see [browser.texi](https://github.com/LLNL/Silo/blob/main/tools/browser/browser.texi)) and the current browser implementation.
+The `browser` utility provides an interactive command interpreter, almost like a *shell* for Silo files.
+It can print objects, inspect their types and components, compare objects and modify existing data.
 
 ### Invoking browser
 
@@ -63,7 +63,7 @@ Typing an object name displays its value.
 The dot operator selects a structure member, and brackets select zero-based array elements or inclusive ranges.
 For multidimensional arrays, selectors can be separated by commas, as in `qv.vals[0,100:199]`.
 
-To limit large displays:
+To limit large print outs:
 
 ```text
 $truncate = 20
@@ -120,7 +120,7 @@ browser -W edited.silo
 ```
 
 The assignment operator (`=`) can change an existing primitive variable or a stored component of a generic object (`DBobject`).
-It also assigns browser internal variables; assigning an unknown symbol does not create a new database object.
+It also assigns `browser` internal variables; assigning an unknown symbol does not create a new database object.
 Use `ls` and `typeof` to establish that the target exists and has the expected type.
 
 For example, if the file contains a scalar variable named `cycle` and an array named `u_data`:
@@ -142,7 +142,7 @@ Stored string components of generic objects are handled differently.
 
 ### Understanding high- and low-level object representations
 
-Normally, browser reads an object through the corresponding high-level Silo API, such as `DBGetQuadvar()`.
+Normally, `browser` reads an object through the corresponding high-level Silo API, such as `DBGetQuadvar()`.
 The resulting structure describes the logical object, including data read from other stored components.
 It is not necessarily a one-to-one representation of what is stored in the file.
 
@@ -153,7 +153,7 @@ browser -W -l 1 edited.silo
 ```
 
 Alternatively, set `$lowlevel = 1` at the prompt.
-At this level, browser exposes the named components of a `DBobject` in a more convenient form.
+At this level, `browser` exposes the named components of a `DBobject` in a more convenient form.
 Level 2 also exposes the underlying component-name and storage-name arrays; level 3 exposes the raw generic representation.
 Do not directly edit those bookkeeping arrays.
 
@@ -186,7 +186,7 @@ material_names_colors.matnames = "/arrs/strsB"
 Ensure the replacement has the expected type, length and meaning.
 This syntax is also used by Silo's malformed-object tests to deliberately create inconsistent objects; the assignment itself does not establish that the replacement is valid.
 
-### Automating operations with browser
+### Automating operations with `browser`
 
 Multiple `-e` options are evaluated in order, after initialization, and browser exits instead of entering interactive mode.
 Quote expressions to protect them from shell expansion.
@@ -239,6 +239,65 @@ browser --enable-malformed-checks --proper-exit-code \
 Do not infer the correct dimensionality merely from the error message.
 A successful checked read does not prove that the scientific data are correct.
 If the intended values cannot be established, regenerate the file with a corrected writer when possible.
+
+### Subtle browser differences between PDB and HDF5 driver
+
+There are a few subtle differences in the way the same object appears in browser from the PDB and HDF5 drivers.
+In particular, by default the HDF5 driver stores all of its low-level array objects in `/.silo` subdirectory with successive names such as `#000012`, `#000013`, etc.
+If a Silo data producer uses *friendly* HDF5 names (e.g. [`DBSetFriendlyHDF5Names`](globals.md#dbsetfriendlyhdf5namesfile)), then the individual array (HDF5 dataset) objects will have more easily inferred names and will be in the same directory as the high-level object referencing them.
+
+In any event, to edit HDF5 array members of Silo objects, one must first inspect the object with `$lowlevel=1` to see which `/.silo/#xxxxxx` low-level arrays are involved.
+Then, the associated low-level array object can be edited similarly to what is shown below.
+
+In the example below, a `DBmultimatspecies` object named `MSPECIES` is to be edited.
+First, the object is printed in `$lowlevel=1` mode.
+
+
+```sh
+> $lowlevel=1
+                                 = 1
+> MSPECIES
+                                 = struct
+name                             =    "MSPECIES"
+type                             =    "multimatspecies"
+nspec                            =    8
+blockorigin                      =    1
+grouporigin                      =    1
+time                             =    0
+dtime                            =    0
+nmat                             =    7
+specnames                        =    "/.silo/#000010"
+nmatspec                         =    "/.silo/#000011"
+matname                          =    "MMATERIAL"
+species_names                    =    "/.silo/#000012"
+speccolors                       =    "/.silo/#000013"
+```
+
+Now, lets print specifically, the `nmatspec` component array object...
+
+```sh
+> #000011
+[0]                              = {0, 0, 0, 0, 0, 0, 0}
+
+```
+
+There is an error here.
+The data producer failed to indicate the number of species in each material.
+Suppose we want that data to be `{1,1,2,2,3,2,5}`.
+To do this, we edit the file using...
+
+```sh
+cd /.silo
+#000011 = {1,1,2,2,3,2,5}
+```
+
+### Edits can only maintain or decrease size
+
+In the above example, suppose the `matname` member was incorrect and should have had value `MYMATERIAL`.
+It is not possible to edit the file to correct this problem because that edit requires more space in the file (for the extra character in the name in this example).
+
+Edits can only overwrite existing data.
+Edits cannot *increase* the size of any object.
 
 ## The Silex Graphical Browser
 
