@@ -3710,7 +3710,7 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
 SILO_CALLBACK DBcompoundarray *
 db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
 {
-   int            i, namevec_size, elemlengths_size = 0, values_size = 0, nsum = 0;
+   int            i, namevec_size, elemlengths_size = 0, values_size = 0, nsum = 0, add1;
    DBfile_pdb    *dbfile = (DBfile_pdb *) _dbfile;
    DBcompoundarray *ca = NULL;
    char          *s, delim[2], *name_vector = NULL;
@@ -3796,12 +3796,13 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
          ca->elemnames[i] = STRDUP(s);
          lensum += strlen(ca->elemnames[i]);
       }
+      add1 = 0;
+      if (name_vector[namevec_size-1] == '\0') add1 = 1;
       FREE(name_vector);
       /* Every substring in name_vector string has a ';' after it.
-         There is also a leading ';' and namevec_size includes trailing '\0'
-         which accounts for the + 2 */
+         There is also a leading ';' and namevec_size sometimes includes trailing '\0' */
       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
-          (lensum + ca->nelems + 2 != namevec_size)) {
+          (lensum + ca->nelems + 1 + add1 != namevec_size)) {
          DBFreeCompoundarray(ca);
          db_perror(array_name, E_MALFORMED, me);
          return NULL;
