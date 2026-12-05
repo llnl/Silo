@@ -151,7 +151,7 @@ check_malformed()
     # Confirm we can read the object fine as is. Read it "normally" and with lowlevel 1 (-l 1)
     echo ""
     echo "Confirm read of valid object..." >&2
-    $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename >&2
+    $browser -q --proper-exit-code --enable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename >&2
     [ $? -eq 0 ] || {
         echo "ERROR: expected valid high-level read for $dirname/$objname before corrupting with $cname_assign in $aof_file" >&2
         rm -f $malformed_filename
@@ -182,7 +182,7 @@ check_malformed()
     # Now, try to display that corrupted object in a new browser instance
     echo ""
     echo "Confirm malformed error triggered on corrupted object..." >&2
-    $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename
+    $browser -q --proper-exit-code --enable-malformed-checks -e "cd $dirname" -e "$objname" $malformed_filename
     result=$?
     [ $result -eq $ecode ] || {
         echo "ERROR: expected E_MALFORMED ($e_malformed_code) but got $result for $dirname/$objname after $cname_assign in $aof_file" >&2
@@ -190,6 +190,29 @@ check_malformed()
         had_error=1
         return
     }
+
+    # Skip deliberately unsafe reads in ASAN builds.
+    if [ "$SILO_BUILD_FOR_ASAN" = "ON" ]; then
+        return
+    fi
+
+    # Repeat the high-level read with malformed checks disabled. A crash or
+    # other read failure is allowed, but E_MALFORMED must not be reported.
+    # Capture stderr as well, since a later crash could mask the error code.
+    echo ""
+    echo "Confirm malformed checks can be disabled..." >&2
+    if [ "$(uname)" = "Darwin" ]; then
+        (ulimit -c 0; $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    else
+        (ulimit -c 0; timeout -k 10s 30s $browser -q --proper-exit-code -e "cd $dirname" -e "$objname" $malformed_filename) >/dev/null 2>"$malformed_filename.err"
+    fi
+    result=$?
+    cat "$malformed_filename.err" >&2
+    if [ "$result" -eq "$e_malformed_code" ] || grep -q 'Malformed file object' "$malformed_filename.err"; then
+        echo "ERROR: E_MALFORMED reported with checks disabled for $dirname/$objname after $cname_assign in $aof_file" >&2
+        had_error=1
+    fi
+    rm -f "$malformed_filename.err"
 }
 
 #
@@ -364,6 +387,14 @@ if [ "$ext" = "pdb" ]; then
 else
     check_malformed mult_objs multimat mat_colors='"/arrs/strsB"'
 fi
+if [ -z "$old_silo" ]; then
+    check_malformed mult_objs multimat3 matnames='"/arrs/strsB"'
+    if [ "$ext" = "pdb" ]; then
+        check_malformed mult_objs multimat3 matcolors='"/arrs/strsB"'
+    else
+        check_malformed mult_objs multimat3 mat_colors='"/arrs/strsB"'
+    fi
+fi
 
 # Various corruptions of multimatspecies objects
 check_malformed mult_objs multimatspecies nspec=-1
@@ -379,6 +410,12 @@ fi
 if [ "$old_silo" != "46" ] && [ "$old_silo" != "47" ]; then
     check_malformed mult_objs multimatspecies empty_cnt=99
     check_malformed mult_objs multimatspecies empty_list='"/arrs/intsB"'
+fi
+if [ -z "$old_silo" ]; then
+    check_malformed mult_objs multimatspecies3 specnames='"/arrs/strsB"'
+    check_malformed mult_objs multimatspecies3 speccolors='"/arrs/strsB"'
+    check_malformed mult_objs multimatspecies4 specnames='"/arrs/strsB"'
+    check_malformed mult_objs multimatspecies4 speccolors='"/arrs/strsB"'
 fi
 
 # Various corruptions of pointmesh objects
