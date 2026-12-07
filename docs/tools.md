@@ -291,13 +291,38 @@ cd /.silo
 #000011 = {1,1,2,2,3,2,5}
 ```
 
-### Edits can only maintain or decrease size
+:::{warning}
+Edits can only maintain or decrease size
 
-In the above example, suppose the `matname` member was incorrect and should have had value `MYMATERIAL`.
-It is not possible to edit the file to correct this problem because that edit requires more space in the file (for the extra character in the name in this example).
+In the above example, suppose the `matname` member was incorrect and should have had value `THEMATERIAL`.
+It is not possible to edit the file to correct this problem because that edit requires more space in the file (for the extra characters in the name in this example).
 
 Edits can only overwrite existing data.
 Edits cannot *increase* the size of any object.
+
+In many cases, if a component array of an object needs to be changed *and* that change requires a *larger* array, the solution is to create a new array in the file and then *point* the related object's component at the new array.
+For example, suppose in the above example for `MSPECIES`, the `nmatspec` member needed to be an array of 10 values instead of 7?
+After a new array is written to the file, lets say with the name of `new_array`, then the object can be edited with
+
+```sh
+> MSPECIES.nmatspec="new_array"
+                                 = "new_array"
+> MSPECIES
+                                 = struct
+name                             =    "MSPECIES"
+type                             =    "multimatspecies"
+nspec                            =    8
+blockorigin                      =    1
+grouporigin                      =    1
+time                             =    0
+dtime                            =    0
+nmat                             =    7
+specnames                        =    "/.silo/#000010"
+nmatspec                         =    "new_array"
+matname                          =    "MMATERIAL"
+species_names                    =    "/.silo/#000012"
+speccolors                       =    "/.silo/#000013"
+```
 
 ## The Silex Graphical Browser
 
