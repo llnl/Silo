@@ -2521,6 +2521,8 @@ V_write(int argc, obj_t argv[])
     }
     if (DBWrite(db, name, buf, dims, rank, datatype) < 0)
         out_errorn("write: DBWrite failed for %s", name);
+    else if (DBFlush(db) < 0)
+        out_errorn("write: DBFlush failed for %s", name);
     goto done;
 range_error:
     out_errorn("write: numeric value out of range");
