@@ -10,6 +10,10 @@ Silo's `browser` can also compare and edit objects in files.
 The `browser` utility provides an interactive command interpreter, almost like a *shell* for Silo files.
 It can print objects, inspect their types and components, compare objects and modify existing data.
 
+:::{tip}
+Be sure to also consider whether Silo's [Python interface](python.md#python-interface) is perhaps a better tool for your needs than Silo's browser.
+:::
+
 ### Invoking browser
 
 ```sh
@@ -292,7 +296,8 @@ cd /.silo
 ```
 
 :::{warning}
-Edits can only maintain or decrease size
+Edits of *existing* items can only maintain or decrease size
+:::
 
 In the above example, suppose the `matname` member was incorrect and should have had value `THEMATERIAL`.
 It is not possible to edit the file to correct this problem because that edit requires more space in the file (for the extra characters in the name in this example).
@@ -302,9 +307,10 @@ Edits cannot *increase* the size of any object.
 
 In many cases, if a component array of an object needs to be changed *and* that change requires a *larger* array, the solution is to create a new array in the file and then *point* the related object's component at the new array.
 For example, suppose in the above example for `MSPECIES`, the `nmatspec` member needed to be an array of 10 values instead of 7?
-After a new array is written to the file, lets say with the name of `new_array`, then the object can be edited with
 
 ```sh
+> write new_array int {1,1,2,2,3,2,5,3,2,3}
+                                 = (1 1 2 2 3 2 5 3 2 3)
 > MSPECIES.nmatspec="new_array"
                                  = "new_array"
 > MSPECIES
@@ -322,6 +328,14 @@ nmatspec                         =    "new_array"
 matname                          =    "MMATERIAL"
 species_names                    =    "/.silo/#000012"
 speccolors                       =    "/.silo/#000013"
+```
+
+Finally, if the data to be edited is just a few entries in an otherwise very large array, use array slicing.
+For example, suppose `nodelist` is an array of 10,000 ints and only entries 34,35,36 and 37 need editing.
+
+```sh
+> nodelist[34:37] = {222,223,224,225}
+                  = (222 223 224 225)
 ```
 
 ## The Silex Graphical Browser
