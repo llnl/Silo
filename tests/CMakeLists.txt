@@ -908,3 +908,22 @@ if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
         set_tests_properties(test_mat_compression-zfp-hdf5 PROPERTIES DEPENDS specmix RESOURCE_LOCK "specmix_quad.h5" LABELS "hdf5;compression")
     endif()
 endif()
+
+if(TARGET browser)
+    add_test(NAME browser-write
+        COMMAND ${CMAKE_COMMAND}
+        -DBROWSER=$<TARGET_FILE:browser>
+        -DGENERATOR=$<TARGET_FILE:all_silo_objects>
+        -DDRIVER=DB_PDB -DEXT=pdb
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/browser-write-pdb
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/browser_write.cmake)
+    if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
+        add_test(NAME browser-write-hdf5
+            COMMAND ${CMAKE_COMMAND}
+            -DBROWSER=$<TARGET_FILE:browser>
+            -DGENERATOR=$<TARGET_FILE:all_silo_objects>
+            -DDRIVER=DB_HDF5 -DEXT=h5
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/browser-write-hdf5
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/browser_write.cmake)
+    endif()
+endif()
