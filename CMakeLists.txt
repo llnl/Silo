@@ -817,6 +817,30 @@ if(SILO_ENABLE_SILOCK AND NOT WIN32)
                         WORLD_READ             WORLD_EXECUTE)
 endif()
 
+if(SILO_ENABLE_SILOCK AND NOT WIN32)
+    add_executable(silo_validate
+        ${Silo_SOURCE_DIR}/tools/silock/silo_validate.c)
+    target_link_libraries(silo_validate silo)
+    if(UNIX)
+        target_link_libraries(silo_validate m ${CMAKE_DL_LIBS})
+    endif()
+    if(SILO_BUILD_FOR_ASAN)
+        target_compile_options(silo_validate PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -g -O0)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+            target_link_options(silo_validate PRIVATE -Wl,--no-as-needed -fsanitize=address,undefined)
+        else()
+            target_link_options(silo_validate PRIVATE -fsanitize=address,undefined)
+        endif()
+    endif()
+    target_include_directories(silo_validate PRIVATE
+        ${silo_build_include_dir}
+        ${Silo_SOURCE_DIR}/src/silo)
+    install(TARGETS silo_validate DESTINATION ${CMAKE_INSTALL_BINDIR} EXPORT ${silo_targets_name}
+            PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
+                        GROUP_READ GROUP_WRITE GROUP_EXECUTE
+                        WORLD_READ             WORLD_EXECUTE)
+endif()
+
 ##
 # Python module
 ##
