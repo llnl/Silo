@@ -3648,12 +3648,13 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
        }
        nstrs += mm->nmatspec[i];
    }
+
    if (tmpnames != NULL)
    {
        int cnt = -1;
        char **strArr = DBStringListToStringArray(tmpnames, &cnt, !skipFirstSemicolon);
        FREE(tmpnames);
-       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
            (cnt != nstrs))
        {
           DBFreeStringArray(strArr, cnt);
@@ -3663,13 +3664,14 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
           return NULL;
        }
        mm->specnames = strArr;
+       if (nstrs == 0) FREE(mm->specnames);
    }
    if (tmpcolors != NULL)
    {
        int cnt = -1;
        char **strArr = DBStringListToStringArray(tmpcolors, &cnt, !skipFirstSemicolon);
        FREE(tmpcolors);
-       if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+       if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
            (cnt != nstrs))
        {
           DBFreeStringArray(strArr, cnt);
@@ -3678,6 +3680,7 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
           return NULL;
        }
        mm->speccolors = strArr;
+       if (nstrs == 0) FREE(mm->speccolors);
    }
 
    return (mm);
@@ -5174,6 +5177,7 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
               return NULL;
           }
           mms->species_names = strArr;
+          if (nstrs == 0) FREE(mms->species_names);
       }
       if (tmpcolors != NULL)
       {
@@ -5189,6 +5193,7 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
               return NULL;
           }
           mms->speccolors = strArr;
+          if (nstrs == 0) FREE(mms->speccolors);
       }
    }
 
@@ -6906,7 +6911,7 @@ db_pdb_GetZonelist(DBfile *_dbfile, char const *objname)
     zl->min_index = lo_offset;
     zl->max_index = zl->nzones - hi_offset - 1;
 
-    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+    if (!DBGetDisableMalformedChecksFile(_dbfile) && zl->nzones > 0 &&
         (zl->min_index < 0 || zl->min_index >= zl->nzones ||
          zl->max_index < 0 || zl->max_index >= zl->nzones))
     {
