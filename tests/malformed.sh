@@ -270,20 +270,20 @@ check_malformed mat_objs matspecies nmat=-1
 check_malformed mat_objs matspecies2 nmat=-1
 check_malformed mat_objs matspecies nspecies_mf=99
 check_malformed mat_objs matspecies nmatspec='"/arrs/intsA"'
-if [ "$old_silo" != "46" ]; then
+if [ -z "$old_silo" ]; then
     check_malformed mat_objs matspecies speccolors='"/arrs/strsA"'
 fi
 check_malformed mat_objs matspecies species_mf='"/arrs/fltsA"'
 # diff in component name between pdb and hdf5
 if [ "$ext" = "pdb" ]; then
     check_malformed mat_objs matspecies datatype=$db_short_val
-    if [ "$old_silo" != "46" ]; then
+    if [ -z "$old_silo" ]; then
         check_malformed mat_objs matspecies species_names='"/arrs/strsA"'
     fi
     check_malformed mat_objs matspecies dims='"/arrs/intsA"'
     check_malformed mat_objs matspecies species_mf='"/arrs/svals3"'
 else
-    if [ "$old_silo" != "46" ]; then
+    if [ -z "$old_silo" ]; then
         check_malformed mat_objs matspecies specnames='"/arrs/strsA"'
     fi
     check_malformed mat_objs matspecies dims=\{3,4,5\}
@@ -403,7 +403,7 @@ check_malformed mult_objs multimatspecies nspec=99
 check_malformed mult_objs multimatspecies2 nspec=99
 check_malformed mult_objs multimatspecies nmat=99
 check_malformed mult_objs multimatspecies nmatspec='"/arrs/intsB"'
-if [ "$old_silo" != "46" ]; then
+if [ -z "$old_silo" ]; then
     check_malformed mult_objs multimatspecies specnames='"/arrs/strsB"'
     check_malformed mult_objs multimatspecies speccolors='"/arrs/strsB"'
 fi

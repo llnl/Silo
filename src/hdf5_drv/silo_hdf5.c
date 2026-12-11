@@ -14054,12 +14054,20 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
             if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
                 (strArr && cnt != nstrs))
             {
-                DBFreeStringArray(strArr, cnt);
-                db_perror(name, E_MALFORMED, me);
-                UNWIND();
+                if (DBFileVersionGE(_dbfile, 4,12,3))
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    db_perror(name, E_MALFORMED, me);
+                    UNWIND();
+                }
+                else
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    strArr = 0;
+                }
             }
             ms->specnames = strArr;
-            if (nstrs == 0) FREE(ms->specnames);
+            if (nstrs == 0 && ms->specnames) FREE(ms->specnames);
         }
         if (ms->nmatspec && (DBGetDataReadMask2File(_dbfile) & DBMatMatcolors))
         {
@@ -14071,12 +14079,20 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
             if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
                 (strArr && cnt != nstrs))
             {
-                DBFreeStringArray(strArr, cnt);
-                db_perror(name, E_MALFORMED, me);
-                UNWIND();
+                if (DBFileVersionGE(_dbfile, 4,12,3))
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    db_perror(name, E_MALFORMED, me);
+                    UNWIND();
+                }
+                else
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    strArr = 0;
+                }
             }
             ms->speccolors = strArr;
-            if (nstrs == 0) FREE(ms->speccolors);
+            if (nstrs == 0 && ms->speccolors) FREE(ms->speccolors);
         }
 
         H5Aclose(attr);
@@ -16177,12 +16193,17 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
                 FREE(tmpspecies_names);
                 if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
                     (strArr && cnt != nstrs)) {
-                    DBFreeStringArray(strArr, cnt);
-                    db_perror(name, E_MALFORMED, me);
-                    UNWIND();
+                    if (DBFileVersionGE(_dbfile, 4,12,3)) {
+                        DBFreeStringArray(strArr, cnt);
+                        db_perror(name, E_MALFORMED, me);
+                        UNWIND();
+                    } else {
+                        DBFreeStringArray(strArr, cnt);
+                        strArr = 0;
+                    }
                 }
                 mm->species_names = strArr;
-                if (nstrs == 0) FREE(mm->species_names);
+                if (nstrs == 0 && mm->species_names) FREE(mm->species_names);
             }
             if (tmpspeccolors) {
                 int cnt = -1;
@@ -16190,12 +16211,17 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
                 FREE(tmpspeccolors);
                 if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
                     (strArr && cnt != nstrs)) {
-                    DBFreeStringArray(strArr, cnt);
-                    db_perror(name, E_MALFORMED, me);
-                    UNWIND();
+                    if (DBFileVersionGE(_dbfile, 4,12,3)) {
+                        DBFreeStringArray(strArr, cnt);
+                        db_perror(name, E_MALFORMED, me);
+                        UNWIND();
+                    } else {
+                        DBFreeStringArray(strArr, cnt);
+                        strArr = 0;
+                    }
                 }
                 mm->speccolors = strArr;
-                if (nstrs == 0) FREE(mm->speccolors);
+                if (nstrs == 0 && mm->speccolors) FREE(mm->speccolors);
             }
         }
 
@@ -16984,7 +17010,7 @@ db_hdf5_GetCompoundarray(DBfile *_dbfile, char const *name)
             nsum += ca->elemlengths[i];
         }
         if (!DBGetDisableMalformedChecksFile(_dbfile) &&
-            (m.nvalues > 0 && nsum != m.nvalues))
+            (m.nvalues > 0 && nsum > 0 && nsum != m.nvalues))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();

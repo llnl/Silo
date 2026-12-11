@@ -3657,14 +3657,22 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
        if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
            (cnt != nstrs))
        {
-          DBFreeStringArray(strArr, cnt);
-          DBFreeMatspecies(mm);
-          FREE(tmpcolors);
-          db_perror(objname, E_MALFORMED, me);
-          return NULL;
+          if (DBFileVersionGE(_dbfile, 4,12,3))
+          {
+              DBFreeStringArray(strArr, cnt);
+              DBFreeMatspecies(mm);
+              FREE(tmpcolors);
+              db_perror(objname, E_MALFORMED, me);
+              return NULL;
+          }
+          else
+          {
+              DBFreeStringArray(strArr, cnt);
+              strArr = 0;
+          }
        }
        mm->specnames = strArr;
-       if (nstrs == 0) FREE(mm->specnames);
+       if (nstrs == 0 && mm->specnames) FREE(mm->specnames);
    }
    if (tmpcolors != NULL)
    {
@@ -3674,13 +3682,21 @@ db_pdb_GetMatspecies (DBfile *_dbfile,   /*DB file pointer */
        if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
            (cnt != nstrs))
        {
-          DBFreeStringArray(strArr, cnt);
-          DBFreeMatspecies(mm);
-          db_perror(objname, E_MALFORMED, me);
-          return NULL;
+          if (DBFileVersionGE(_dbfile, 4,12,3))
+          {
+              DBFreeStringArray(strArr, cnt);
+              DBFreeMatspecies(mm);
+              db_perror(objname, E_MALFORMED, me);
+              return NULL;
+          }
+          else
+          {
+              DBFreeStringArray(strArr, cnt);
+              strArr = 0;
+          }
        }
        mm->speccolors = strArr;
-       if (nstrs == 0) FREE(mm->speccolors);
+       if (nstrs == 0 && mm->speccolors) FREE(mm->speccolors);
    }
 
    return (mm);
@@ -3763,7 +3779,7 @@ db_pdb_GetCompoundarray (DBfile *_dbfile, char const *array_name)
       nsum += ca->elemlengths[i];
    }
    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
-       (nsum != ca->nvalues))
+       ca->nvalues > 0 && nsum > 0 && nsum != ca->nvalues)
    {
       DBFreeCompoundarray(ca);
       FREE(name_vector);
@@ -5167,33 +5183,49 @@ db_pdb_GetMultimatspecies (DBfile *_dbfile, char const *objname)
           int cnt = -1;
           char **strArr = DBStringListToStringArray(tmpspecnames, &cnt, !skipFirstSemicolon);
           FREE(tmpspecnames);
-          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
               (strArr && cnt != nstrs))
           {
-              DBFreeStringArray(strArr, cnt);
-              DBFreeMultimatspecies(mms);
-              FREE(tmpcolors);
-              db_perror(objname, E_MALFORMED, me);
-              return NULL;
+              if (DBFileVersionGE(_dbfile, 4,12,3))
+              {
+                  DBFreeStringArray(strArr, cnt);
+                  DBFreeMultimatspecies(mms);
+                  FREE(tmpcolors);
+                  db_perror(objname, E_MALFORMED, me);
+                  return NULL;
+              }
+              else
+              {
+                  DBFreeStringArray(strArr, cnt);
+                  strArr = 0;
+              }
           }
           mms->species_names = strArr;
-          if (nstrs == 0) FREE(mms->species_names);
+          if (nstrs == 0 && mms->species_names) FREE(mms->species_names);
       }
       if (tmpcolors != NULL)
       {
           int cnt = -1;
           char **strArr = DBStringListToStringArray(tmpcolors, &cnt, !skipFirstSemicolon);
           FREE(tmpcolors);
-          if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+          if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
               (strArr && cnt != nstrs))
           {
-              DBFreeStringArray(strArr, cnt);
-              DBFreeMultimatspecies(mms);
-              db_perror(objname, E_MALFORMED, me);
-              return NULL;
+              if (DBFileVersionGE(_dbfile, 4,12,3))
+              {
+                  DBFreeStringArray(strArr, cnt);
+                  DBFreeMultimatspecies(mms);
+                  db_perror(objname, E_MALFORMED, me);
+                  return NULL;
+              }
+              else
+              {
+                  DBFreeStringArray(strArr, cnt);
+                  strArr = 0;
+              }
           }
           mms->speccolors = strArr;
-          if (nstrs == 0) FREE(mms->speccolors);
+          if (nstrs == 0 && mms->speccolors) FREE(mms->speccolors);
       }
    }
 
