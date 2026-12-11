@@ -30,7 +30,7 @@ In version 4.12.2, a new error code was introduced, `E_MALFORMED`.
 This error condition indicates an object *read* from a file is malformed (e.g. inconsistent or corrupted) in some way.
 For example, the `dims[]` member of a node-centered `DBquadvar` object may have value `{20,20}` indicating it should have 400 values.
 However, maybe the associated problem-sized array of values does not contain 400 values.
-Or, maybe the `datatype` member indicates the values are of type `float` but when the associated problem-sized array of values is read they are found to be of type `int`.
+Or, maybe the `datatype` member indicates the values are of type `double` but the associated problem-sized array of values is really of type `float`.
 
 Malformed objects can be problematic because they can lead to memory errors and security vulnerabilities.
 In most cases, detecting a malformed object requires very little computational work.
