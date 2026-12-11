@@ -77,6 +77,7 @@ This package contains the development files of %{name}.
 %{_bindir}/silodiff
 %{_bindir}/silofile
 %{_bindir}/silex
+%{_bindir}/silo_validate
 %{_bindir}/s2ex.py
 %{_includedir}/lite_pdb.h
 %{_includedir}/lite_score.h
