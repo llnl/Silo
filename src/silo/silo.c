@@ -13676,7 +13676,7 @@ DBStringArrayToStringList(
          strcpy(s+len, p);
          len += strlen(p);
      }
-     len++; /*count last null*/
+     s[len++] = '\0'; /*terminate and count last null*/
 
      *strList = s;
      *m = len;
