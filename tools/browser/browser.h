@@ -504,6 +504,8 @@ int file_writeable (obj_t);
 /*** func.c ***/
 extern diffopt_t DiffOpt;
 obj_t V_array (int, obj_t[]);
+obj_t V_write (int, obj_t[]);
+int ary_write_dims (obj_t, int [NDIMS]);
 obj_t V_assign (int, obj_t[]);
 obj_t V_close (int, obj_t[]);
 obj_t F_cons (obj_t, obj_t);

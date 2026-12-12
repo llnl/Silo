@@ -1941,6 +1941,10 @@ SILO_API extern int                    DBSetAllowOverwrites(int allow);
 SILO_API extern int                    DBGetAllowOverwrites(void);
 SILO_API extern int                    DBSetAllowOverwritesFile(DBfile *f, int allow);
 SILO_API extern int                    DBGetAllowOverwritesFile(DBfile *f);
+SILO_API extern int                    DBSetDisableMalformedChecks(int disable);
+SILO_API extern int                    DBGetDisableMalformedChecks(void);
+SILO_API extern int                    DBSetDisableMalformedChecksFile(DBfile *f, int disable);
+SILO_API extern int                    DBGetDisableMalformedChecksFile(DBfile *f);
 SILO_API extern int                    DBSetAllowEmptyObjects(int allow);
 SILO_API extern int                    DBGetAllowEmptyObjects(void);
 SILO_API extern int                    DBSetAllowEmptyObjectsFile(DBfile *f, int allow);
@@ -2102,6 +2106,7 @@ SILO_API extern void                   DBFreeMrgvar(DBmrgvar *mrgv);
 SILO_API extern void                   DBFreeMrgtree(DBmrgtree *tree);
 SILO_API extern void                   DBFreeGroupelmap(DBgroupelmap *map);
 
+SILO_API extern int                    DBIsEmptyCompoundarray(DBcompoundarray const *array);
 SILO_API extern int                    DBIsEmptyCurve(DBcurve const *curve);
 SILO_API extern int                    DBIsEmptyPointmesh(DBpointmesh const *msh);
 SILO_API extern int                    DBIsEmptyPointvar(DBpointvar const *var);

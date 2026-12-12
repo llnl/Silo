@@ -357,13 +357,13 @@ PRIVATE syment *PJ_inquire_entry (PDBfile *, char const *);
 PRIVATE int pdb_getvarinfo (PDBfile *, char *, char *, int *, int *, int);
 
 PRIVATE int PJ_ForceSingle (int);
-PRIVATE int PJ_GetObject (PDBfile *, char const *, PJcomplist *, int expected_dbtype);
+PRIVATE int PJ_GetObject (DBfile *, PDBfile *, char const *, PJcomplist *, int expected_dbtype);
 PRIVATE int PJ_ClearCache(void);
 PRIVATE int PJ_InqForceSingle (void);
 PRIVATE void PJ_NoCache ( void );
-PRIVATE void *PJ_GetComponent (PDBfile *, char const *, char const *);
-PRIVATE int PJ_GetComponentType (PDBfile *, char const *, char const *);
-PRIVATE int PJ_ReadVariable (PDBfile *, char *, int, int, int, int*, char **);
+PRIVATE void *PJ_GetComponent (DBfile *, PDBfile *, char const *, char const *);
+PRIVATE int PJ_GetComponentType (DBfile *, PDBfile *, char const *, char const *);
+PRIVATE int PJ_ReadVariable (DBfile *, PDBfile *, char *, int, int, int, int*, char **);
 
 PRIVATE int PJ_get_group (PDBfile *, char const *, PJgroup **);
 PRIVATE PJgroup *PJ_make_group (char *, char *, char **, char **, int);

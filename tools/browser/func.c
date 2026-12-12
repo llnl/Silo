@@ -69,6 +69,9 @@ be used for advertising or product endorsement purposes.
 #include <config.h>     /*MeshTV configuration record*/
 
 #include <assert.h>
+#include <limits.h>
+#include <float.h>
+#include <stdint.h>
 #include <browser.h>
 #include <ctype.h>
 #include <errno.h>
@@ -2406,3 +2409,125 @@ V_typeof (int argc, obj_t argv[]) {
    return retval;
 }
 
+
+/* Create a new primitive variable, without replacing an existing object. */
+obj_t
+V_write(int argc, obj_t argv[])
+{
+    obj_t file = NIL, sym = NIL, type, cur, value;
+    DBfile *db;
+    const char *name;
+    int dims[NDIMS], rank = 1, datatype, i, islist;
+    size_t count = 1, nvalues = 0, size, j;
+    void *buf = NULL;
+    double x;
+
+    if (argc != 3 || !argv[0] || !argv[1] || !argv[2] ||
+        !(name = obj_name(argv[0])) || !*name) {
+        out_errorn("write: expected name, datatype and values");
+        return NIL;
+    }
+    type = argv[1];
+    islist = C_CONS == argv[2]->pub.cls;
+    if (islist) {
+        for (cur = argv[2]; cur; cur = cons_tail(cur)) {
+            if (C_CONS != cur->pub.cls || nvalues == INT_MAX) {
+                out_errorn("write: invalid or too long value list");
+                return NIL;
+            }
+            nvalues++;
+        }
+    } else nvalues = 1;
+
+    if (C_ARY == type->pub.cls) {
+        rank = ary_write_dims(type, dims);
+        if (rank <= 0) {
+            out_errorn("write: dimensions must be positive literal integers");
+            return NIL;
+        }
+        type = ary_typeof(type);
+    } else dims[0] = (int)nvalues;
+    if (!type || C_PRIM != type->pub.cls) {
+        out_errorn("write: expected a primitive numeric datatype");
+        return NIL;
+    }
+    datatype = prim_silotype(type);
+    switch (datatype) {
+    case DB_CHAR: size = sizeof(signed char); break;
+    case DB_SHORT: size = sizeof(short); break;
+    case DB_INT: size = sizeof(int); break;
+    case DB_LONG: size = sizeof(long); break;
+    case DB_LONG_LONG: size = sizeof(long long); break;
+    case DB_FLOAT: size = sizeof(float); break;
+    case DB_DOUBLE: size = sizeof(double); break;
+    default:
+        out_errorn("write: unsupported datatype");
+        return NIL;
+    }
+    for (i = 0; i < rank; i++) {
+        if (dims[i] <= 0 || count > (size_t)INT_MAX / dims[i]) {
+            out_errorn("write: array element count exceeds INT_MAX");
+            return NIL;
+        }
+        count *= dims[i];
+    }
+    if ((islist && nvalues != count) || count > SIZE_MAX / size ||
+        count > (size_t)INT_MAX / size) {
+        out_errorn("write: incorrect value count or array too large");
+        return NIL;
+    }
+    sym = obj_new(C_SYM, "$1");
+    file = sym_vboundp(sym);
+    obj_dest(sym);
+    if (!file || C_FILE != file->pub.cls || !file_writeable(file)) {
+        out_errorn("write: no writable default file (use -W)");
+        goto done;
+    }
+    db = file_file(file);
+    if (DBInqVarExists(db, name) != 0) {
+        out_errorn("write: destination already exists or cannot be queried");
+        goto done;
+    }
+    buf = malloc(count * size);
+    if (!buf) {
+        out_errorn("write: allocation failed");
+        goto done;
+    }
+    cur = argv[2];
+    for (j = 0; j < count; j++) {
+        value = islist ? cons_head(cur) : argv[2];
+        if (!num_isfp(value) ||
+            ((datatype != DB_FLOAT && datatype != DB_DOUBLE) && !num_isint(value))) {
+            out_errorn("write: incompatible numeric value");
+            goto done;
+        }
+        x = num_fp(value);
+        switch (datatype) {
+        case DB_CHAR:
+            if (x < SCHAR_MIN || x > SCHAR_MAX) goto range_error;
+            ((signed char*)buf)[j] = (signed char)num_int(value); break;
+        case DB_SHORT:
+            if (x < SHRT_MIN || x > SHRT_MAX) goto range_error;
+            ((short*)buf)[j] = (short)num_int(value); break;
+        case DB_INT: ((int*)buf)[j] = num_int(value); break;
+        case DB_LONG: ((long*)buf)[j] = num_int(value); break;
+        case DB_LONG_LONG: ((long long*)buf)[j] = num_int(value); break;
+        case DB_FLOAT:
+            if (x < -FLT_MAX || x > FLT_MAX) goto range_error;
+            ((float*)buf)[j] = (float)x; break;
+        case DB_DOUBLE: ((double*)buf)[j] = x; break;
+        }
+        if (islist) cur = cons_tail(cur);
+    }
+    if (DBWrite(db, name, buf, dims, rank, datatype) < 0)
+        out_errorn("write: DBWrite failed for %s", name);
+    else if (DBFlush(db) < 0)
+        out_errorn("write: DBFlush failed for %s", name);
+    goto done;
+range_error:
+    out_errorn("write: numeric value out of range");
+done:
+    free(buf);
+    obj_dest(file);
+    return NIL;
+}
