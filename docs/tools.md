@@ -280,13 +280,14 @@ speccolors                       =    "/.silo/#000013"
 Now, lets print specifically, the `nmatspec` component array object...
 
 ```sh
+> cd /.silo
 > #000011
 [0]                              = {0, 0, 0, 0, 0, 0, 0}
 
 ```
 
 There is an error here.
-The data producer failed to indicate the number of species in each material.
+The data producer failed to indicate the number of species in each material and instead wrote an array indicating that number is zero for all material species.
 Suppose we want that data to be `{1,1,2,2,3,2,5}`.
 To do this, we edit the file using...
 
@@ -335,7 +336,7 @@ For example, suppose `nodelist` is an array of 10,000 ints and only entries 34,3
 
 ```sh
 > nodelist[34:37] = {222,223,224,225}
-                  = (222 223 224 225)
+                                 = (222 223 224 225)
 ```
 
 ## The Silo Validate Tool
