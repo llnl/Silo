@@ -165,7 +165,7 @@ int main(int argc, char **argv)
     DBfile *db;
     unsigned long before;
     if(argc!=2) { fprintf(stderr,"Usage: %s file.silo\n",argv[0]); return 2; }
-    DBShowErrors(DB_ALL,on_error);
+    DBShowErrors(DB_ALL_AND_DRVR,on_error);
     DBSetDataReadMask2(DBAll);
     db = DBOpen(argv[1],DB_UNKNOWN,DB_READ);
     if(!db) return 2;
