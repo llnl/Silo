@@ -338,6 +338,12 @@ For example, suppose `nodelist` is an array of 10,000 ints and only entries 34,3
                   = (222 223 224 225)
 ```
 
+## The Silo Validate Tool
+
+There is also a tool named `silo_validate` which will recursively read every object in a Silo file to confirm no object generates an `E_MALFORMED` malformed object error. 
+The tool produces a listing of all the objects it reads and for each object whether the read succeeded or failed.
+At the end of a run on a given file, it also reports a summary of number of objects that `Passed` and `Failed` malformed checks.
+
 ## The Silex Graphical Browser
 
 Silex provides a graphical interface for exploring Silo files, including directory trees, objects and array values.
