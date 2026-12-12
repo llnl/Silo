@@ -561,7 +561,7 @@ extern data_standard *	_lite_PD_mk_standard (void);
 extern syment *		_lite_PD_mk_syment (char*,long,long,symindir*,dimdes*);
 extern int		_lite_PD_null_pointer (char*,int);
 extern int		_lite_PD_pio_close (FILE*);
-extern int		_lite_PD_pio_printf (FILE*,char*,...);
+extern int		_lite_PD_pio_printf (FILE*,const char*,...);
 extern int		_lite_PD_pio_seek (FILE*,long,int);
 extern int		_lite_PD_prim_typep (char*,HASHTAB*,int);
 extern int		_lite_PD_rd_chrt (PDBfile*);
