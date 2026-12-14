@@ -2596,7 +2596,6 @@ PUBLIC Typ DBGet ## NM ## File(DBfile *f)                       \
 
 /* Define global and file-level set/get property methods */
 DB_SETGET(int, AllowOverwrites, allowOverwrites, DB_INTBOOL_NOT_SET) 
-DB_SETGET(int, DisableMalformedChecks, disableMalformedChecks, DB_INTBOOL_NOT_SET)
 DB_SETGET(int, AllowEmptyObjects, allowEmptyObjects, DB_INTBOOL_NOT_SET) 
 DB_SETGET(int, EnableChecksums, enableChecksums, DB_INTBOOL_NOT_SET) 
 DB_SETGET(int, FriendlyHDF5Names, enableFriendlyHDF5Names, DB_INTBOOL_NOT_SET) 
@@ -2610,6 +2609,7 @@ DB_SETGET(int, CompatibilityMode, compatibilityMode, DB_INTBOOL_NOT_SET)
 #endif
 DB_SETGET(int, EvalNameschemes, evalNameschemes, DB_INTBOOL_NOT_SET)
 DB_SETGET(int, SmallArrayByteSize, smallArrayByteSize, DB_INTBOOL_NOT_SET)
+DB_SETGET(int, DisableMalformedChecks, disableMalformedChecks, DB_INTBOOL_NOT_SET)
 
 /* The compression stuff has some custom initialization */
 static void _db_set_compression_params(char **dst, char const *s)
@@ -4167,7 +4167,6 @@ db_InitFileGlobals(DBfile *dbfile, int mode)
        that particular behavior is governed by the file */
     INHERIT_SILO_GLOBAL(dataReadMask,            DB_MASK_NOT_SET);
     INHERIT_SILO_GLOBAL(allowOverwrites,         DB_INTBOOL_NOT_SET);
-    INHERIT_SILO_GLOBAL(disableMalformedChecks,  DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(allowOverwrites,         DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(allowEmptyObjects,       DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(enableChecksums,         DB_INTBOOL_NOT_SET);
@@ -4181,6 +4180,7 @@ db_InitFileGlobals(DBfile *dbfile, int mode)
     INHERIT_SILO_GLOBAL(compatibilityMode,       DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(evalNameschemes,         DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(smallArrayByteSize,      DB_INTBOOL_NOT_SET);
+    INHERIT_SILO_GLOBAL(disableMalformedChecks,  DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(_db_err_level,           DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(_db_err_func,            DB_VOID_PTR_NOT_SET);
     INHERIT_SILO_GLOBAL(_db_err_level_drvr,      DB_INTBOOL_NOT_SET);

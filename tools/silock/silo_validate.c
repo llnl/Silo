@@ -34,54 +34,55 @@ static char *join(const char *dir, const char *name)
 
 #define GET(T, G, F) do { T *p = G(db,name); ok = p != NULL; if(p) F(p); } while(0)
 
-enum kind { K_curve, K_multimesh, K_multimeshadj, K_multivar, K_multimat, K_multimatspecies, K_csgmesh, K_csgvar, K_defvars, K_qmesh, K_qvar, K_ucdmesh, K_ucdvar, K_ptmesh, K_ptvar, K_mat, K_matspecies, K_var, K_obj, K_array, K_mrgtree, K_groupelmap, K_mrgvar, K_dir };
-
-static int read_object(DBfile *db, const char *name, enum kind k)
+static int read_object(DBfile *db, const char *name, DBObjectType k)
 {
     int ok = 0;
+    /* Generic TOC entries need a type inquiry before dispatch. */
+    if (k == DB_USERDEF)
+        k = (DBObjectType) DBInqVarType(db,name);
+
     switch(k) {
-    case K_curve: GET(DBcurve, DBGetCurve, DBFreeCurve); break;
-    case K_multimesh: GET(DBmultimesh, DBGetMultimesh, DBFreeMultimesh); break;
-    case K_multimeshadj: {
+    case DB_CURVE: GET(DBcurve, DBGetCurve, DBFreeCurve); break;
+    case DB_MULTIMESH: GET(DBmultimesh, DBGetMultimesh, DBFreeMultimesh); break;
+    case DB_MULTIMESHADJ: {
         DBmultimeshadj *p = DBGetMultimeshadj(db,name,0,NULL);
         ok = p != NULL; if(p) DBFreeMultimeshadj(p); break;
     }
-    case K_multivar: GET(DBmultivar, DBGetMultivar, DBFreeMultivar); break;
-    case K_multimat: GET(DBmultimat, DBGetMultimat, DBFreeMultimat); break;
-    case K_multimatspecies: GET(DBmultimatspecies, DBGetMultimatspecies, DBFreeMultimatspecies); break;
-    case K_csgmesh: GET(DBcsgmesh, DBGetCsgmesh, DBFreeCsgmesh); break;
-    case K_csgvar: GET(DBcsgvar, DBGetCsgvar, DBFreeCsgvar); break;
-    case K_defvars: GET(DBdefvars, DBGetDefvars, DBFreeDefvars); break;
-    case K_qmesh: GET(DBquadmesh, DBGetQuadmesh, DBFreeQuadmesh); break;
-    case K_qvar: GET(DBquadvar, DBGetQuadvar, DBFreeQuadvar); break;
-    case K_ucdmesh: GET(DBucdmesh, DBGetUcdmesh, DBFreeUcdmesh); break;
-    case K_ucdvar: GET(DBucdvar, DBGetUcdvar, DBFreeUcdvar); break;
-    case K_ptmesh: GET(DBpointmesh, DBGetPointmesh, DBFreePointmesh); break;
-    case K_ptvar: GET(DBmeshvar, DBGetPointvar, DBFreePointvar); break;
-    case K_mat: GET(DBmaterial, DBGetMaterial, DBFreeMaterial); break;
-    case K_matspecies: GET(DBmatspecies, DBGetMatspecies, DBFreeMatspecies); break;
-    case K_var: GET(void, DBGetVar, free); break;
-    case K_obj:
-        switch(DBInqVarType(db,name)) {
-        case DB_FACELIST: GET(DBfacelist, DBGetFacelist, DBFreeFacelist); break;
-        case DB_ZONELIST: GET(DBzonelist, DBGetZonelist, DBFreeZonelist); break;
-        case DB_PHZONELIST: GET(DBphzonelist, DBGetPHZonelist, DBFreePHZonelist); break;
-        case DB_CSGZONELIST: GET(DBcsgzonelist, DBGetCSGZonelist, DBFreeCSGZonelist); break;
-        case DB_INVALID_OBJECT: break;
-        default: GET(DBobject, DBGetObject, DBFreeObject); break;
-        }
+    case DB_MULTIVAR: GET(DBmultivar, DBGetMultivar, DBFreeMultivar); break;
+    case DB_MULTIMAT: GET(DBmultimat, DBGetMultimat, DBFreeMultimat); break;
+    case DB_MULTIMATSPECIES: GET(DBmultimatspecies, DBGetMultimatspecies, DBFreeMultimatspecies); break;
+    case DB_CSGMESH: GET(DBcsgmesh, DBGetCsgmesh, DBFreeCsgmesh); break;
+    case DB_CSGVAR: GET(DBcsgvar, DBGetCsgvar, DBFreeCsgvar); break;
+    case DB_DEFVARS: GET(DBdefvars, DBGetDefvars, DBFreeDefvars); break;
+    case DB_QUADRECT:
+    case DB_QUADCURV:
+    case DB_QUADMESH: GET(DBquadmesh, DBGetQuadmesh, DBFreeQuadmesh); break;
+    case DB_QUADVAR: GET(DBquadvar, DBGetQuadvar, DBFreeQuadvar); break;
+    case DB_UCDMESH: GET(DBucdmesh, DBGetUcdmesh, DBFreeUcdmesh); break;
+    case DB_UCDVAR: GET(DBucdvar, DBGetUcdvar, DBFreeUcdvar); break;
+    case DB_POINTMESH: GET(DBpointmesh, DBGetPointmesh, DBFreePointmesh); break;
+    case DB_POINTVAR: GET(DBmeshvar, DBGetPointvar, DBFreePointvar); break;
+    case DB_MATERIAL: GET(DBmaterial, DBGetMaterial, DBFreeMaterial); break;
+    case DB_MATSPECIES: GET(DBmatspecies, DBGetMatspecies, DBFreeMatspecies); break;
+    case DB_VARIABLE: GET(void, DBGetVar, free); break;
+    case DB_FACELIST: GET(DBfacelist, DBGetFacelist, DBFreeFacelist); break;
+    case DB_ZONELIST: GET(DBzonelist, DBGetZonelist, DBFreeZonelist); break;
+    case DB_PHZONELIST: GET(DBphzonelist, DBGetPHZonelist, DBFreePHZonelist); break;
+    case DB_CSGZONELIST: GET(DBcsgzonelist, DBGetCSGZonelist, DBFreeCSGZonelist); break;
+    case DB_ARRAY: GET(DBcompoundarray, DBGetCompoundarray, DBFreeCompoundarray); break;
+    case DB_MRGTREE: GET(DBmrgtree, DBGetMrgtree, DBFreeMrgtree); break;
+    case DB_GROUPELMAP: GET(DBgroupelmap, DBGetGroupelmap, DBFreeGroupelmap); break;
+    case DB_MRGVAR: GET(DBmrgvar, DBGetMrgvar, DBFreeMrgvar); break;
+    default:
+        fprintf(stderr, "No type-specific reader for %s (object type %d)\n",
+            name, (int) k);
         break;
-    case K_array: GET(DBcompoundarray, DBGetCompoundarray, DBFreeCompoundarray); break;
-    case K_mrgtree: GET(DBmrgtree, DBGetMrgtree, DBFreeMrgtree); break;
-    case K_groupelmap: GET(DBgroupelmap, DBGetGroupelmap, DBFreeGroupelmap); break;
-    case K_mrgvar: GET(DBmrgvar, DBGetMrgvar, DBFreeMrgvar); break;
-    case K_dir: break;
     }
     return ok;
 }
 #undef GET
 
-struct entry { char *name; enum kind kind; int link; };
+struct entry { char *name; DBObjectType kind; int link; };
 
 static void walk(DBfile *db, const char *dir)
 {
@@ -100,30 +101,30 @@ static void walk(DBfile *db, const char *dir)
     }
 #define C(field,K) n += toc->n##field;
 #define FIELDS(X) \
-    X(curve,K_curve) \
-    X(multimesh,K_multimesh) \
-    X(multimeshadj,K_multimeshadj) \
-    X(multivar,K_multivar) \
-    X(multimat,K_multimat) \
-    X(multimatspecies,K_multimatspecies) \
-    X(csgmesh,K_csgmesh) \
-    X(csgvar,K_csgvar) \
-    X(defvars,K_defvars) \
-    X(qmesh,K_qmesh) \
-    X(qvar,K_qvar) \
-    X(ucdmesh,K_ucdmesh) \
-    X(ucdvar,K_ucdvar) \
-    X(ptmesh,K_ptmesh) \
-    X(ptvar,K_ptvar) \
-    X(mat,K_mat) \
-    X(matspecies,K_matspecies) \
-    X(var,K_var) \
-    X(obj,K_obj) \
-    X(array,K_array) \
-    X(mrgtree,K_mrgtree) \
-    X(groupelmap,K_groupelmap) \
-    X(mrgvar,K_mrgvar) \
-    X(dir,K_dir)
+    X(curve,DB_CURVE) \
+    X(multimesh,DB_MULTIMESH) \
+    X(multimeshadj,DB_MULTIMESHADJ) \
+    X(multivar,DB_MULTIVAR) \
+    X(multimat,DB_MULTIMAT) \
+    X(multimatspecies,DB_MULTIMATSPECIES) \
+    X(csgmesh,DB_CSGMESH) \
+    X(csgvar,DB_CSGVAR) \
+    X(defvars,DB_DEFVARS) \
+    X(qmesh,DB_QUADMESH) \
+    X(qvar,DB_QUADVAR) \
+    X(ucdmesh,DB_UCDMESH) \
+    X(ucdvar,DB_UCDVAR) \
+    X(ptmesh,DB_POINTMESH) \
+    X(ptvar,DB_POINTVAR) \
+    X(mat,DB_MATERIAL) \
+    X(matspecies,DB_MATSPECIES) \
+    X(var,DB_VARIABLE) \
+    X(obj,DB_USERDEF) \
+    X(array,DB_ARRAY) \
+    X(mrgtree,DB_MRGTREE) \
+    X(groupelmap,DB_GROUPELMAP) \
+    X(mrgvar,DB_MRGVAR) \
+    X(dir,DB_DIR)
     FIELDS(C)
 #undef C
     entries = allocate(n*sizeof(*entries));
@@ -142,7 +143,7 @@ static void walk(DBfile *db, const char *dir)
 #undef FIELDS
     for(j=0;j<n;++j) {
         char *path = join(dir,entries[j].name);
-        if(entries[j].kind == K_dir) {
+        if(entries[j].kind == DB_DIR) {
             if(entries[j].link || !strcmp(entries[j].name,".") || !strcmp(entries[j].name,"..")) {
                 printf("SKIP directory link %s\n",path); ++skipped;
             } else walk(db,path);
