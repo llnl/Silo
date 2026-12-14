@@ -76,6 +76,9 @@ be used for advertising or product endorsement purposes.
 #include <browser.h>
 #include <ctype.h>
 #include <stdint.h>
+#include <limits.h>
+#include <errno.h>
+#include <ctype.h>
 #define MYCLASS(X)      ((obj_ary_t*)(X))
 
 typedef struct obj_ary_t {
@@ -1642,4 +1645,33 @@ ary_footnotes_print (void)
    }
 
 
+}
+
+/* Extract only literal, positive dimensions for a new file variable.
+ * Unlike ary_bind, this does not evaluate expressions or special modes. */
+int
+ary_write_dims(obj_t obj, int dims[NDIMS])
+{
+    const char *p;
+    char *end;
+    long n;
+    int rank = 0;
+    if (!obj || C_ARY != obj->pub.cls) return -1;
+    p = MYCLASS(obj)->ascii_dims;
+    while (*p) {
+        while (isspace((unsigned char)*p)) p++;
+        if (!*p || rank == NDIMS) return -1;
+        errno = 0;
+        n = strtol(p, &end, 10);
+        if (end == p || errno || n <= 0 || n > INT_MAX) return -1;
+        dims[rank++] = (int)n;
+        p = end;
+        if (*p && *p != ',' && !isspace((unsigned char)*p)) return -1;
+        while (isspace((unsigned char)*p)) p++;
+        if (*p == ',') {
+            p++;
+            if (!*p) return -1;
+        }
+    }
+    return rank;
 }

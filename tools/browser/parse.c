@@ -281,6 +281,13 @@ parse_init (void) {
         "`typeof d.dims' might show `[3] int' while `print DBquadvar.dims' "
         "displays `[self.ndims] int'.");
 
+   bif ("write",        V_write,        HOLDFIRST,
+        "Create a primitive file variable.",
+        "Usage: write NAME TYPE VALUES. Creates a new variable in the current "
+        "directory of $1 (requires -W). TYPE is a numeric primitive or an "
+        "array datatype with positive literal dimensions. VALUES is a flat "
+        "list or a scalar fill value. Existing objects are not overwritten.");
+
    /*** Operators ***/
    bif ("Assign",       V_assign,       HOLDFIRST,
         "Assignment operator (`=').",

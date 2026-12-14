@@ -20,6 +20,7 @@ The two most common are the HDF5 (Hierarchical Data Format 5) and PDB (Portable 
 ```{toctree}
 :maxdepth: 1
 ./intro.md
+./tools.md
 ./globals.md
 ./files.md
 ./objects.md
