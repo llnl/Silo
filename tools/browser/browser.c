@@ -1035,6 +1035,8 @@ process_switches(switches_t *switches, int pass)
         DBSetEvalNameschemes(1);
     }
 
+    DBSetDisableMalformedChecks(!((sw=switch_find(switches, "--enable-malformed-checks")) && sw->seen));
+
     if ((sw=switch_find(switches, "--single")) && sw->seen) {
         DBForceSingle(1);
     }
@@ -1449,6 +1451,12 @@ main(int argc, char *argv[])
                "If this switch is specified then all files will be open with "
                "DBSetEvalNameschemes(1) meaning that any multiblock objects "
                "with nameschemes will be presented as explicit lists of names.");
+
+    switch_add(sws, NULL, "--enable-malformed-checks", "b=1", NULL);
+    switch_doc(NULL,
+               "Enables Silo checks for malformed file objects. "
+               "By default the browser disables these checks, which can lead to "
+               "crashes if malformed objects are encountered.");
 
     switch_add(sws, "-W", "--writeable",   "b=1",          NULL);
     switch_doc(NULL,

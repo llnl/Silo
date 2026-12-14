@@ -561,7 +561,7 @@ if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
         RESOURCE_LOCK onehex.silo
         LABELS "hdf5")
     set(COMPRESSION_TESTS "compression-hdf5")
-    if(ZLIB_FOUND)
+    if(HDF5_PROVIDES_ZLIB_SUPPORT)
         add_test(NAME compression-generic COMMAND $<TARGET_FILE:compression> generic)
         add_test(NAME compression-gzip COMMAND $<TARGET_FILE:compression> gzip)
         add_test(NAME compression-gzip-read COMMAND $<TARGET_FILE:compression> readonly)
@@ -772,7 +772,9 @@ if(NOT WIN32)
     add_test(NAME malformed-4.10 COMMAND "${silo_test_output_dir}/malformed.sh" DB_PDB all_objects_4102)
     add_test(NAME malformed-4.11 COMMAND "${silo_test_output_dir}/malformed.sh" DB_PDB all_objects_4111)
     set_tests_properties(malformed malformed-4.6 malformed-4.7 malformed-4.8 malformed-4.9 malformed-4.10 malformed-4.11
-        PROPERTIES ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
+        PROPERTIES
+            ENVIRONMENT "SILO_BUILD_FOR_ASAN=${SILO_BUILD_FOR_ASAN}"
+            ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
 
     if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
         add_test(NAME malformed-hdf5 COMMAND "${silo_test_output_dir}/malformed.sh" DB_HDF5)
@@ -784,7 +786,9 @@ if(NOT WIN32)
         add_test(NAME malformed-hdf5-4.10 COMMAND "${silo_test_output_dir}/malformed.sh" DB_HDF5 all_objects_4102)
         add_test(NAME malformed-hdf5-4.11 COMMAND "${silo_test_output_dir}/malformed.sh" DB_HDF5 all_objects_4111)
         set_tests_properties(malformed-hdf5 malformed-hdf5-4.6 malformed-hdf5-4.7 malformed-hdf5-4.8 malformed-hdf5-4.9 malformed-hdf5-4.10 malformed-hdf5-4.11
-            PROPERTIES ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
+            PROPERTIES
+                ENVIRONMENT "SILO_BUILD_FOR_ASAN=${SILO_BUILD_FOR_ASAN}"
+                ENVIRONMENT_MODIFICATION "ASAN_OPTIONS=string_append::detect_leaks=0")
     endif()
 
 endif()
@@ -902,5 +906,24 @@ if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
     if(SILO_ENABLE_ZFP)
         add_test(NAME test_mat_compression-zfp-hdf5 COMMAND $<TARGET_FILE:test_mat_compression> in=specmix_quad.h5:Material out=tmc-zfp.h5:Material dense=1 compress="METHOD=ZFP ACCURACY=0.001")
         set_tests_properties(test_mat_compression-zfp-hdf5 PROPERTIES DEPENDS specmix RESOURCE_LOCK "specmix_quad.h5" LABELS "hdf5;compression")
+    endif()
+endif()
+
+if(TARGET browser)
+    add_test(NAME browser-write
+        COMMAND ${CMAKE_COMMAND}
+        -DBROWSER=$<TARGET_FILE:browser>
+        -DGENERATOR=$<TARGET_FILE:all_silo_objects>
+        -DDRIVER=DB_PDB -DEXT=pdb
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/browser-write-pdb
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/browser_write.cmake)
+    if(SILO_ENABLE_HDF5 AND HDF5_FOUND)
+        add_test(NAME browser-write-hdf5
+            COMMAND ${CMAKE_COMMAND}
+            -DBROWSER=$<TARGET_FILE:browser>
+            -DGENERATOR=$<TARGET_FILE:all_silo_objects>
+            -DDRIVER=DB_HDF5 -DEXT=h5
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/browser-write-hdf5
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/browser_write.cmake)
     endif()
 endif()
