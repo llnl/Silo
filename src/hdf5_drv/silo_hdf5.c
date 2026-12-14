@@ -277,7 +277,7 @@ typedef struct {
    associated action. For HDF5 driver, we handle the slash swap
    on the 'names' member of multi-block objects only and we
    never skip first semicolon. */
-static int const        skipFirstSemicolon = 0;
+static int const        skipFirstSemicolon = 1;
 
 /* Use `float' for all memory floating point values? */
 static int              force_single_g;
@@ -9532,7 +9532,8 @@ db_hdf5_GetCurve(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.npts < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.npts < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -9575,8 +9576,9 @@ db_hdf5_GetCurve(DBfile *_dbfile, char const *name)
                 int xsize, ysize;
                 cu->x = _db_hdf5_comprd(dbfile, m.xvarname, 0, &xsize);
                 cu->y = _db_hdf5_comprd(dbfile, m.yvarname, 0, &ysize);
-                if ((cu->x && (cu->npts != xsize)) ||
-                    (cu->y && (cu->npts != ysize)))
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    ((cu->x && (cu->npts != xsize)) ||
+                     (cu->y && (cu->npts != ysize))))
                 {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -9796,7 +9798,8 @@ db_hdf5_GetCsgmesh(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > NELMTS(m.labels) || m.nbounds < 0 || m.lcoeffs < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > NELMTS(m.labels) || m.nbounds < 0 || m.lcoeffs < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -9836,8 +9839,9 @@ db_hdf5_GetCsgmesh(DBfile *_dbfile, char const *name)
             int size1, size2;
             csgm->typeflags = (int *)_db_hdf5_comprd(dbfile, m.typeflags, 1, &size1);
             csgm->bndids = (int *)_db_hdf5_comprd(dbfile, m.bndids, 1, &size2);
-            if ((csgm->typeflags && size1 != csgm->nbounds) ||
-                (csgm->bndids && size2 != csgm->nbounds))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((csgm->typeflags && size1 != csgm->nbounds) ||
+                 (csgm->bndids && size2 != csgm->nbounds)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -9852,7 +9856,8 @@ db_hdf5_GetCsgmesh(DBfile *_dbfile, char const *name)
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpbndnames, &cnt, !skipFirstSemicolon);
                 FREE(tmpbndnames);
-                if (strArr && cnt != csgm->nbounds)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (strArr && cnt != csgm->nbounds))
                 {
                     DBFreeStringArray(strArr, cnt);
                     db_perror(name, E_MALFORMED, me);
@@ -9866,7 +9871,8 @@ db_hdf5_GetCsgmesh(DBfile *_dbfile, char const *name)
         {
             int size1;
             csgm->coeffs = _db_hdf5_comprd(dbfile, m.coeffs, 0, &size1);
-            if (csgm->coeffs && (size1 != csgm->lcoeffs))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (csgm->coeffs && (size1 != csgm->lcoeffs)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -10063,7 +10069,8 @@ db_hdf5_GetCsgvar(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -10100,7 +10107,8 @@ db_hdf5_GetCsgvar(DBfile *_dbfile, char const *name)
             for (i=0; i<m.nvals; i++) {
                 int size;
                 csgv->vals[i] = _db_hdf5_comprd(dbfile, m.vals[i], 0, &size);
-                if (size != csgv->nels)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (size != csgv->nels))
                 {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -10291,7 +10299,8 @@ db_hdf5_GetCSGZonelist(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nregs < 0 || m.nzones < 0 || m.lxform < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nregs < 0 || m.nzones < 0 || m.lxform < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -10318,9 +10327,10 @@ db_hdf5_GetCSGZonelist(DBfile *_dbfile, char const *name)
             zl->rightids = (int *)_db_hdf5_comprd(dbfile, m.rightids, 1, &size3);
             zl->xform = _db_hdf5_comprd(dbfile, m.xform, 0, &size4);
             zl->zonelist = (int *)_db_hdf5_comprd(dbfile, m.zonelist, 1, &size5);
-            if (size1 != zl->nregs || size2 != zl->nregs || size3 != zl->nregs ||
-               (zl->xform && (size4 != zl->lxform)) ||
-               (size5 != zl->nzones))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (size1 != zl->nregs || size2 != zl->nregs || size3 != zl->nregs ||
+                (zl->xform && (size4 != zl->lxform)) ||
+                (size5 != zl->nzones)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -10334,7 +10344,8 @@ db_hdf5_GetCSGZonelist(DBfile *_dbfile, char const *name)
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpnames, &cnt, !skipFirstSemicolon);
                 FREE(tmpnames);
-                if (strArr && cnt != zl->nregs)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (strArr && cnt != zl->nregs))
                 {
                     DBFreeStringArray(strArr, cnt);
                     db_perror(name, E_MALFORMED, me);
@@ -10351,7 +10362,8 @@ db_hdf5_GetCSGZonelist(DBfile *_dbfile, char const *name)
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpnames, &cnt, !skipFirstSemicolon);
                 FREE(tmpnames);
-                if (strArr && cnt != zl->nzones)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (strArr && cnt != zl->nzones))
                 {
                     DBFreeStringArray(strArr, cnt);
                     db_perror(name, E_MALFORMED, me);
@@ -10541,7 +10553,8 @@ db_hdf5_GetDefvars(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndefs < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndefs < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -10560,7 +10573,8 @@ db_hdf5_GetDefvars(DBfile *_dbfile, char const *name)
             int cnt = -1;
             char **strArr = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
             FREE(s);
-            if (strArr && cnt != defv->ndefs)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (strArr && cnt != defv->ndefs))
             {
                 DBFreeStringArray(strArr, cnt);
                 db_perror(name, E_MALFORMED, me);
@@ -10571,7 +10585,8 @@ db_hdf5_GetDefvars(DBfile *_dbfile, char const *name)
         FREE(s);
 
         defv->types = (int *)_db_hdf5_comprd(dbfile, m.types, 1, &types_size);
-        if (defv->types && types_size != defv->ndefs)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (defv->types && types_size != defv->ndefs))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -10583,7 +10598,8 @@ db_hdf5_GetDefvars(DBfile *_dbfile, char const *name)
             int cnt = -1;
             char **strArr = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
             FREE(s);
-            if (strArr && cnt != defv->ndefs)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (strArr && cnt != defv->ndefs))
             {
                 DBFreeStringArray(strArr, cnt);
                 db_perror(name, E_MALFORMED, me);
@@ -10594,7 +10610,8 @@ db_hdf5_GetDefvars(DBfile *_dbfile, char const *name)
         FREE(s);
 
         defv->guihides = (int *)_db_hdf5_comprd(dbfile, m.guihides, 1, &guihides_size);
-        if (defv->guihides && guihides_size != defv->ndefs)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (defv->guihides && guihides_size != defv->ndefs))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -10959,7 +10976,8 @@ db_hdf5_GetQuadmesh(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > NELMTS(m.dims))
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > NELMTS(m.dims)))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -11014,8 +11032,9 @@ db_hdf5_GetQuadmesh(DBfile *_dbfile, char const *name)
             nnodes *= qm->dims[i];
             nzones *= (qm->dims[i]>0?qm->dims[i]-1:0);
 
-            if (qm->min_index[i] < 0 || qm->min_index[i] >= qm->dims[i] ||
-                qm->max_index[i] < 0 || qm->max_index[i] >= qm->dims[i]) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (qm->min_index[i] < 0 || qm->min_index[i] >= qm->dims[i] ||
+                 qm->max_index[i] < 0 || qm->max_index[i] >= qm->dims[i])) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -11028,8 +11047,9 @@ db_hdf5_GetQuadmesh(DBfile *_dbfile, char const *name)
             if (DBGetDataReadMask2File(_dbfile) & DBQMCoords) {
                 int size = 0;
                 qm->coords[i] = _db_hdf5_comprd(dbfile, m.coord[i], 0, &size);
-                if ((qm->coordtype == DB_COLLINEAR && size != qm->dims[i]) ||
-                    (qm->coordtype == DB_NONCOLLINEAR && size != nnodes)) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    ((qm->coordtype == DB_COLLINEAR && size != qm->dims[i]) ||
+                     (qm->coordtype == DB_NONCOLLINEAR && size != nnodes))) {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
@@ -11039,7 +11059,8 @@ db_hdf5_GetQuadmesh(DBfile *_dbfile, char const *name)
         if (DBGetDataReadMask2File(_dbfile) & DBQMGhostNodeLabels) {
             int size;
             qm->ghost_node_labels = (char *)_db_hdf5_comprd(dbfile, m.ghost_node_labels, 0, &size);
-            if (qm->ghost_node_labels && size != nnodes) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (qm->ghost_node_labels && size != nnodes)) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -11047,7 +11068,8 @@ db_hdf5_GetQuadmesh(DBfile *_dbfile, char const *name)
         if (DBGetDataReadMask2File(_dbfile) & DBQMGhostZoneLabels) {
             int size;
             qm->ghost_zone_labels = (char *)_db_hdf5_comprd(dbfile, m.ghost_zone_labels, 0, &size);
-            if (qm->ghost_zone_labels && size != nzones) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (qm->ghost_zone_labels && size != nzones)) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -11400,7 +11422,7 @@ db_hdf5_GetQuadvar(DBfile *_dbfile, char const *name)
     int                 _objtype, stride, i;
     DBquadvar_mt        m;
     DBquadvar           *qv=NULL;
-    int                 nvals=1;
+    int                 nels=1, dims_prod=1;
     
     PROTECT {
         /* Open object and make sure it's a quadvar */
@@ -11428,7 +11450,8 @@ db_hdf5_GetQuadvar(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > NELMTS(m.dims) || m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0 || m.mixlen < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > NELMTS(m.dims) || m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0 || m.mixlen < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -11468,13 +11491,15 @@ db_hdf5_GetQuadvar(DBfile *_dbfile, char const *name)
             qv->min_index[i] = m.min_index[i];
             qv->max_index[i] = m.max_index[i];
             qv->align[i] = m.align[i];
-            nvals *= (m.dims[i]>0?m.dims[i]:1);
+            nels *= (m.dims[i]>0?m.dims[i]:1);
+            dims_prod *= m.dims[i];
         }
 
         PrepareForQuadvarHypTopoDecompression(dbfile, name, qv);
 
         /* Read the raw data */
-        if ((m.nvals > MAX_VARS || nvals != qv->nels)) {
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            ((m.nvals > MAX_VARS || (dims_prod > 0 && nels != qv->nels)))) {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
         }
@@ -11485,13 +11510,15 @@ db_hdf5_GetQuadvar(DBfile *_dbfile, char const *name)
             for (i=0; i<m.nvals; i++) {
                 int size1;
                 qv->vals[i] = _db_hdf5_comprd(dbfile, m.value[i], 0, &size1);
-                if (qv->vals[i] && size1 != qv->nels) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (qv->vals[i] && size1 != qv->nels)) {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
                 if (m.mixlen && m.mixed_value[i][0]) {
                     qv->mixvals[i] = _db_hdf5_comprd(dbfile, m.mixed_value[i], 0, &size1);
-                    if (qv->mixvals[i] && size1 != qv->mixlen) {
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (qv->mixvals[i] && size1 != qv->mixlen)) {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
                     }
@@ -11973,7 +12000,8 @@ db_hdf5_GetUcdmesh(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > NELMTS(m.coord) || m.nnodes < 0 || m.nzones < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > NELMTS(m.coord) || m.nnodes < 0 || m.nzones < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -12067,7 +12095,8 @@ db_hdf5_GetUcdmesh(DBfile *_dbfile, char const *name)
             for (i=0; i<m.ndims; i++) {
                 int csize;
                 um->coords[i] = _db_hdf5_comprd(dbfile, m.coord[i], 0, &csize);
-                if (um->coords[i] && csize != um->nnodes)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (um->coords[i] && csize != um->nnodes))
                 {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -12078,7 +12107,8 @@ db_hdf5_GetUcdmesh(DBfile *_dbfile, char const *name)
         {
             int size;
             um->gnodeno = _db_hdf5_comprd(dbfile, m.gnodeno, 1, &size);
-            if (um->gnodeno && size != um->nnodes)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (um->gnodeno && size != um->nnodes))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -12089,7 +12119,8 @@ db_hdf5_GetUcdmesh(DBfile *_dbfile, char const *name)
         {
             int size;
             um->ghost_node_labels = (char *)_db_hdf5_comprd(dbfile, m.ghost_node_labels, 1, &size);
-            if (um->ghost_node_labels && size != um->nnodes)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (um->ghost_node_labels && size != um->nnodes))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -12453,7 +12484,8 @@ db_hdf5_GetUcdvar(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > 3 || m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0 || m.mixlen < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > 3 || m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0 || m.mixlen < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -12497,13 +12529,15 @@ db_hdf5_GetUcdvar(DBfile *_dbfile, char const *name)
             for (i=0; i<m.nvals; i++) {
                 int size;
                 uv->vals[i] = _db_hdf5_comprd(dbfile, m.value[i], 0, &size);
-                if (uv->vals[i] && size != uv->nels) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (uv->vals[i] && size != uv->nels)) {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
                 if (m.mixlen && m.mixed_value[i][0]) {
                     uv->mixvals[i] = _db_hdf5_comprd(dbfile, m.mixed_value[i], 0, &size);
-                    if (uv->mixvals[i] && size != uv->mixlen) {
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (uv->mixvals[i] && size != uv->mixlen)) {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
                     }
@@ -12680,7 +12714,8 @@ db_hdf5_GetFacelist(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > 3 || m.nfaces < 0 || m.lnodelist < 0 || m.nshapes < 0 || m.ntypes < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > 3 || m.nfaces < 0 || m.lnodelist < 0 || m.nshapes < 0 || m.ntypes < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -12708,12 +12743,13 @@ db_hdf5_GetFacelist(DBfile *_dbfile, char const *name)
             fl->typelist = (int *)_db_hdf5_comprd(dbfile, m.typelist, 1, &tlsize);
             fl->types = (int *)_db_hdf5_comprd(dbfile, m.types, 1, &tsize);
             fl->zoneno = (int *)_db_hdf5_comprd(dbfile, m.zoneno, 1, &znsize);
-            if ((fl->nodelist && nlsize != fl->lnodelist) ||
-                (fl->shapecnt && scntsize != fl->nshapes) ||
-                (fl->shapesize && shszsize != fl->nshapes) ||
-                (fl->typelist && tlsize != fl->nshapes) ||
-                (fl->types && tsize != fl->nfaces) ||
-                (fl->zoneno && znsize != fl->nfaces))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((fl->nodelist && nlsize != fl->lnodelist) ||
+                 (fl->shapecnt && scntsize != fl->nshapes) ||
+                 (fl->shapesize && shszsize != fl->nshapes) ||
+                 (fl->typelist && tlsize != fl->nshapes) ||
+                 (fl->types && tsize != fl->nfaces) ||
+                 (fl->zoneno && znsize != fl->nfaces)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13187,7 +13223,8 @@ db_hdf5_GetZonelist(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > 3 || m.nzones < 0 || m.lnodelist < 0 || m.nshapes < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > 3 || m.nzones < 0 || m.lnodelist < 0 || m.nshapes < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -13224,17 +13261,19 @@ db_hdf5_GetZonelist(DBfile *_dbfile, char const *name)
             zl->shapesize = (int *)_db_hdf5_comprd(dbfile, db_hdf5_resolvename(_dbfile, name, m.shapesize), 1, &size2);
             zl->shapetype = (int *)_db_hdf5_comprd(dbfile, db_hdf5_resolvename(_dbfile, name, m.shapetype), 1, &size3);
             zl->nodelist = (int *)_db_hdf5_comprd(dbfile, db_hdf5_resolvename(_dbfile, name, m.nodelist), 1, &size4);
-            if ((zl->shapecnt && size1 != zl->nshapes) ||
-                (zl->shapesize && size2 != zl->nshapes) ||
-                (zl->shapetype && size3 != zl->nshapes) ||
-                (zl->nodelist &&  size4 != zl->lnodelist))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((zl->shapecnt && size1 != zl->nshapes) ||
+                 (zl->shapesize && size2 != zl->nshapes) ||
+                 (zl->shapetype && size3 != zl->nshapes) ||
+                 (zl->nodelist &&  size4 != zl->lnodelist)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
 
-            if (zl->min_index < 0 || zl->min_index >= zl->nzones ||
-                zl->max_index < 0 || zl->max_index >= zl->nzones) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) && zl->nzones > 0 &&
+                (zl->min_index < 0 || zl->min_index >= zl->nzones ||
+                 zl->max_index < 0 || zl->max_index >= zl->nzones)) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -13243,7 +13282,8 @@ db_hdf5_GetZonelist(DBfile *_dbfile, char const *name)
         {
             int size1;
             zl->gzoneno = _db_hdf5_comprd(dbfile, db_hdf5_resolvename(_dbfile, name, m.gzoneno), 1, &size1);
-            if (zl->gzoneno && size1 != zl->nzones)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (zl->gzoneno && size1 != zl->nzones))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13254,7 +13294,8 @@ db_hdf5_GetZonelist(DBfile *_dbfile, char const *name)
         {
             int size1;
             zl->ghost_zone_labels = (char *)_db_hdf5_comprd(dbfile, db_hdf5_resolvename(_dbfile, name, m.ghost_zone_labels), 1, &size1);
-            if (zl->ghost_zone_labels && size1 != zl->nzones)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (zl->ghost_zone_labels && size1 != zl->nzones))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13340,7 +13381,8 @@ db_hdf5_GetPHZonelist(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nfaces < 0 || m.lnodelist < 0 || m.nzones < 0 || m.lfacelist < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nfaces < 0 || m.lnodelist < 0 || m.nzones < 0 || m.lfacelist < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -13373,13 +13415,14 @@ db_hdf5_GetPHZonelist(DBfile *_dbfile, char const *name)
             maxoff = phzl->nzones;
             if (!phzl->facecnt && !phzl->facelist) maxoff = phzl->nfaces; /* 2D */
 
-            if ((phzl->nodecnt && ncntsize != phzl->nfaces) ||
-                (phzl->nodelist && nlsize != phzl->lnodelist) ||
-                (phzl->extface && efsize != phzl->nfaces) ||
-                (phzl->facecnt && fcntsize != phzl->nzones) ||
-                (phzl->facelist && flsize != phzl->lfacelist) ||
-                (phzl->lo_offset < 0 || phzl->lo_offset >= maxoff ||
-                 phzl->hi_offset < 0 || phzl->hi_offset >= maxoff))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((phzl->nodecnt && ncntsize != phzl->nfaces) ||
+                 (phzl->nodelist && nlsize != phzl->lnodelist) ||
+                 (phzl->extface && efsize != phzl->nfaces) ||
+                 (phzl->facecnt && fcntsize != phzl->nzones) ||
+                 (phzl->facelist && flsize != phzl->lfacelist) ||
+                 (phzl->lo_offset < 0 || phzl->lo_offset >= maxoff ||
+                  phzl->hi_offset < 0 || phzl->hi_offset >= maxoff)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13389,7 +13432,8 @@ db_hdf5_GetPHZonelist(DBfile *_dbfile, char const *name)
         {
             int size;
             phzl->gzoneno = _db_hdf5_comprd(dbfile, m.gzoneno, 1, &size);
-            if (phzl->gzoneno && size != phzl->nzones)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (phzl->gzoneno && size != phzl->nzones))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13399,7 +13443,8 @@ db_hdf5_GetPHZonelist(DBfile *_dbfile, char const *name)
         {
             int size;
             phzl->ghost_zone_labels = (char *)_db_hdf5_comprd(dbfile, m.ghost_zone_labels, 1, &size);
-            if (phzl->ghost_zone_labels && size != phzl->nzones)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (phzl->ghost_zone_labels && size != phzl->nzones))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13654,7 +13699,8 @@ db_hdf5_GetMaterial(DBfile *_dbfile, char const *name)
             ma->datatype = DB_NOTYPE;
         if (force_single_g) ma->datatype = DB_FLOAT;
 
-        if (ma->ndims < 0 || ma->ndims > 3 || ma->mixlen < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (ma->ndims < 0 || ma->ndims > 3 || ma->mixlen < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -13670,7 +13716,8 @@ db_hdf5_GetMaterial(DBfile *_dbfile, char const *name)
         if (DBGetDataReadMask2File(_dbfile) & DBMatMatlist)
         {
             ma->matlist = (int *)_db_hdf5_comprd(dbfile, m.matlist, 1, &matlist_size);
-            if (ma->matlist && matlist_size > 0 && matlist_size != nels)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (ma->matlist && matlist_size > 0 && matlist_size != nels))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13680,7 +13727,8 @@ db_hdf5_GetMaterial(DBfile *_dbfile, char const *name)
         if (DBGetDataReadMask2File(_dbfile) & DBMatMatnos)
         {
             ma->matnos = (int *)_db_hdf5_comprd(dbfile, m.matnos, 1, &matnos_size);
-            if (ma->matnos && matnos_size > 0 && matnos_size != ma->nmat)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (ma->matnos && matnos_size > 0 && matnos_size != ma->nmat))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13693,10 +13741,11 @@ db_hdf5_GetMaterial(DBfile *_dbfile, char const *name)
             ma->mix_next = (int *)_db_hdf5_comprd(dbfile, m.mix_next, 1, &mn_size);
             ma->mix_mat = (int *)_db_hdf5_comprd(dbfile, m.mix_mat, 1, &mm_size);
             ma->mix_zone = (int *)_db_hdf5_comprd(dbfile, m.mix_zone, 1, &mz_size);
-            if ((ma->mix_vf && mvf_size != ma->mixlen) ||
-                (ma->mix_next && mn_size != ma->mixlen) ||
-                (ma->mix_mat && mm_size != ma->mixlen) ||
-                (ma->mix_zone && mz_size != ma->mixlen))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((ma->mix_vf && mvf_size != ma->mixlen) ||
+                 (ma->mix_next && mn_size != ma->mixlen) ||
+                 (ma->mix_mat && mm_size != ma->mixlen) ||
+                 (ma->mix_zone && mz_size != ma->mixlen)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13710,7 +13759,8 @@ db_hdf5_GetMaterial(DBfile *_dbfile, char const *name)
             s = (char *)db_hdf5_comprd(dbfile, m.matnames, 1);
             if (s) strArr = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
             FREE(s);
-            if (strArr && cnt != ma->nmat)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (strArr && cnt != ma->nmat))
             {
                 DBFreeStringArray(strArr, cnt);
                 db_perror(name, E_MALFORMED, me);
@@ -13726,7 +13776,8 @@ db_hdf5_GetMaterial(DBfile *_dbfile, char const *name)
             s = (char *)db_hdf5_comprd(dbfile, m.matcolors, 1);
             if (s) strArr = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
             FREE(s);
-            if (strArr && cnt != ma->nmat)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (strArr && cnt != ma->nmat))
             {
                 DBFreeStringArray(strArr, cnt);
                 db_perror(name, E_MALFORMED, me);
@@ -13818,10 +13869,11 @@ db_hdf5_PutMatspecies(DBfile *_dbfile, char const *name, char const *matname, in
                 friendly_name(_dbfile,name,"_mix_speclist", 0));
         }
         
-        if (_ms._specnames != NULL) {
+        for (nstrs = i = 0; i < nmat; i++)
+            nstrs += nmatspec[i];
+
+        if (_ms._specnames != NULL && nstrs > 0) {
             int len;
-            for (i = 0; i < nmat; i++)
-                nstrs += nmatspec[i];
             DBStringArrayToStringList((char const * const *)_ms._specnames, nstrs, &s, &len);
             db_hdf5_compwr(dbfile, DB_CHAR, 1, &len, s, m.specnames/*out*/,
                 friendly_name(_dbfile,name, "_species_names", 0));
@@ -13829,13 +13881,8 @@ db_hdf5_PutMatspecies(DBfile *_dbfile, char const *name, char const *matname, in
             _ms._specnames = NULL;
         }
 
-        if (_ms._speccolors != NULL) {
+        if (_ms._speccolors != NULL && nstrs > 0) {
             int len;
-            if (nstrs == 0)
-            {
-                for (i = 0; i < nmat; i++)
-                    nstrs += nmatspec[i];
-            }
             DBStringArrayToStringList((char const * const *)_ms._speccolors, nstrs, &s, &len);
             db_hdf5_compwr(dbfile, DB_CHAR, 1, &len, s, m.speccolors/*out*/,
                 friendly_name(_dbfile,name,"_speccolors", 0));
@@ -13947,8 +13994,9 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > NELMTS(m.dims) ||
-            m.nmat < 0 || m.nspecies_mf < 0 || m.mixlen < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > NELMTS(m.dims) ||
+             m.nmat < 0 || m.nspecies_mf < 0 || m.mixlen < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -13971,7 +14019,8 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
             ms->datatype = silo2silo_type(m.datatype);
         if (force_single_g) ms->datatype = DB_FLOAT;
         for (i=0, nels=1; i<m.ndims; i++) {
-            if (m.dims[i] < 0 || (m.dims[i] && nels > INT_MAX/m.dims[i]))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (m.dims[i] < 0 || (m.dims[i] && nels > INT_MAX/m.dims[i])))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -13986,10 +14035,11 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
         ms->species_mf = _db_hdf5_comprd(dbfile, m.species_mf, 0, &species_mf_size);
         ms->speclist = (int *)_db_hdf5_comprd(dbfile, m.speclist, 1, &speclist_size);
         ms->mix_speclist = (int *)_db_hdf5_comprd(dbfile, m.mix_speclist, 1, &mix_speclist_size);
-        if ((ms->nmatspec && nmatspec_size != ms->nmat) ||
-            (ms->species_mf && species_mf_size != ms->nspecies_mf) ||
-            (ms->speclist && speclist_size != nels) ||
-            (ms->mix_speclist && mix_speclist_size != ms->mixlen))
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            ((ms->nmatspec && nmatspec_size != ms->nmat) ||
+             (ms->species_mf && species_mf_size != ms->nspecies_mf) ||
+             (ms->speclist && speclist_size != nels) ||
+             (ms->mix_speclist && mix_speclist_size != ms->mixlen)))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -13997,7 +14047,8 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
 
         for (i=0, nstrs=0; i < ms->nmat; i++)
         {
-            if (ms->nmatspec[i] < 0 || nstrs > INT_MAX-ms->nmatspec[i])
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (ms->nmatspec[i] < 0 || nstrs > INT_MAX-ms->nmatspec[i]))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -14012,13 +14063,23 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
             s = (char *)db_hdf5_comprd(dbfile, m.specnames, 1);
             if (s) strArr = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
             FREE(s);
-            if (strArr && cnt != nstrs)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
+                (strArr && cnt != nstrs))
             {
-                DBFreeStringArray(strArr, cnt);
-                db_perror(name, E_MALFORMED, me);
-                UNWIND();
+                if (DBFileVersionGE(_dbfile, 4,12,3))
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    db_perror(name, E_MALFORMED, me);
+                    UNWIND();
+                }
+                else
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    strArr = 0;
+                }
             }
             ms->specnames = strArr;
+            if (nstrs == 0 && ms->specnames) FREE(ms->specnames);
         }
         if (ms->nmatspec && (DBGetDataReadMask2File(_dbfile) & DBMatMatcolors))
         {
@@ -14027,13 +14088,23 @@ db_hdf5_GetMatspecies(DBfile *_dbfile, char const *name)
             s = (char *)db_hdf5_comprd(dbfile, m.speccolors, 1);
             if (s) strArr = DBStringListToStringArray(s, &cnt, !skipFirstSemicolon);
             FREE(s);
-            if (strArr && cnt != nstrs)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
+                (strArr && cnt != nstrs))
             {
-                DBFreeStringArray(strArr, cnt);
-                db_perror(name, E_MALFORMED, me);
-                UNWIND();
+                if (DBFileVersionGE(_dbfile, 4,12,3))
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    db_perror(name, E_MALFORMED, me);
+                    UNWIND();
+                }
+                else
+                {
+                    DBFreeStringArray(strArr, cnt);
+                    strArr = 0;
+                }
             }
             ms->speccolors = strArr;
+            if (nstrs == 0 && ms->speccolors) FREE(ms->speccolors);
         }
 
         H5Aclose(attr);
@@ -14325,7 +14396,8 @@ db_hdf5_GetMultimesh(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nblocks < 0 || m.lgroupings < 0 || m.empty_cnt < 0 || m.extentssize < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nblocks < 0 || m.lgroupings < 0 || m.empty_cnt < 0 || m.extentssize < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -14361,13 +14433,15 @@ db_hdf5_GetMultimesh(DBfile *_dbfile, char const *name)
         {
             int meshtypes_size, meshnames_size;
             mm->meshtypes = (int *)_db_hdf5_comprd(dbfile, m.meshtypes, 1, &meshtypes_size);
-            if (mm->meshtypes && meshtypes_size != m.nblocks)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (mm->meshtypes && meshtypes_size != m.nblocks))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
             meshnames = (char *)_db_hdf5_comprd(dbfile, m.meshnames, 1, &meshnames_size);
-            if (meshnames && db_StringListToStringArrayMBOpt(meshnames, meshnames_size, &(mm->meshnames), &(mm->meshnames_alloc), m.nblocks) < 0)
+            if (meshnames && db_StringListToStringArrayMBOpt(meshnames, meshnames_size, &(mm->meshnames), &(mm->meshnames_alloc), m.nblocks) < 0 &&
+                !DBGetDisableMalformedChecksFile(_dbfile))
             {
                 free(meshnames);
                 db_perror(name, E_MALFORMED, me);
@@ -14381,9 +14455,10 @@ db_hdf5_GetMultimesh(DBfile *_dbfile, char const *name)
             if (mm->extentssize>0)
             {
                mm->extents = (double*)_db_hdf5_comprd(dbfile, m.extents, 1, &extents_size);
-               if (mm->extents &&
-                   (m.nblocks != 0 && m.extentssize > INT_MAX/m.nblocks ||
-                    extents_size != m.nblocks*m.extentssize))
+               if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                   (mm->extents &&
+                    (m.nblocks != 0 && m.extentssize > INT_MAX/m.nblocks ||
+                     extents_size != m.nblocks*m.extentssize)))
                {
                    db_perror(name, E_MALFORMED, me);
                    UNWIND();
@@ -14392,9 +14467,10 @@ db_hdf5_GetMultimesh(DBfile *_dbfile, char const *name)
             mm->zonecounts =  (int *)_db_hdf5_comprd(dbfile, m.zonecounts, 1, &zonecounts_size);
             mm->has_external_zones =  (int *)_db_hdf5_comprd(dbfile, m.has_external_zones, 1, &extzones_size);
             mm->groupings =  (int *)_db_hdf5_comprd(dbfile, m.groupings, 1, &groupings_size);
-            if ((mm->zonecounts && zonecounts_size != m.nblocks) ||
-                (mm->has_external_zones && extzones_size != m.nblocks) ||
-                (mm->groupings && groupings_size != m.lgroupings))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((mm->zonecounts && zonecounts_size != m.nblocks) ||
+                 (mm->has_external_zones && extzones_size != m.nblocks) ||
+                 (mm->groupings && groupings_size != m.lgroupings)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -14410,7 +14486,8 @@ db_hdf5_GetMultimesh(DBfile *_dbfile, char const *name)
         mm->block_type = m.block_type;
         mm->empty_list =  (int* )_db_hdf5_comprd(dbfile, m.empty_list, 1, &empty_size);
         mm->empty_cnt = m.empty_cnt;
-        if (mm->empty_list && empty_size != mm->empty_cnt)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (mm->empty_list && empty_size != mm->empty_cnt))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -14799,8 +14876,9 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
         }
 
         /* Create object and initialize meta data */
-        if (m.nblocks < 0 || m.lneighbors < 0 ||
-            m.totlnodelists < 0 || m.totlzonelists < 0) {
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nblocks < 0 || m.lneighbors < 0 ||
+             m.totlnodelists < 0 || m.totlzonelists < 0)) {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
         }
@@ -14817,9 +14895,10 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
         mmadj->nneighbors = (int *)_db_hdf5_comprd(dbfile, m.nneighbors, 1, &nneighbors_size);
         mmadj->neighbors = (int *)_db_hdf5_comprd(dbfile, m.neighbors, 1, &neighbors_size);
         mmadj->back = (int *)_db_hdf5_comprd(dbfile, m.back, 1, &back_size);
-        if ((mmadj->meshtypes && meshtypes_size != m.nblocks) ||
-            (mmadj->nneighbors && nneighbors_size != m.nblocks) ||
-            (mmadj->neighbors && neighbors_size != m.lneighbors))
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            ((mmadj->meshtypes && meshtypes_size != m.nblocks) ||
+             (mmadj->nneighbors && nneighbors_size != m.nblocks) ||
+             (mmadj->neighbors && neighbors_size != m.lneighbors)))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -14832,17 +14911,19 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
             lneighbors = 0;
             for (i = 0; (i < mmadj->nblocks) && mmadj->nneighbors; i++)
             {
-                if (mmadj->nneighbors[i] < 0 ||
-                    lneighbors > INT_MAX - mmadj->nneighbors[i]) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (mmadj->nneighbors[i] < 0 ||
+                     lneighbors > INT_MAX - mmadj->nneighbors[i])) {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
                 offsetmap[i] = lneighbors;
                 lneighbors += mmadj->nneighbors[i];
             }
-            if (lneighbors != m.lneighbors ||
-                (mmadj->neighbors && neighbors_size != lneighbors) ||
-                (mmadj->back && back_size != lneighbors))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (lneighbors != m.lneighbors ||
+                 (mmadj->neighbors && neighbors_size != lneighbors) ||
+                 (mmadj->back && back_size != lneighbors)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -14855,7 +14936,8 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
            mmadj->lnodelists = (int *)_db_hdf5_comprd(dbfile, m.lnodelists, 1, &lnodelists_size);
            if (mmadj->lnodelists)
            {
-               if (lnodelists_size != lneighbors)
+               if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                   (lnodelists_size != lneighbors))
                {
                    db_perror(name, E_MALFORMED, me);
                    UNWIND();
@@ -14868,14 +14950,16 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
                    offsetmapn[i] = tmpoff;
                    for (j = 0; j < mmadj->nneighbors[i]; j++) {
                       int len = mmadj->lnodelists[offsetmap[i]+j];
-                      if (len < 0 || tmpoff > INT_MAX - len) {
+                      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                          (len < 0 || tmpoff > INT_MAX - len)) {
                           db_perror(name, E_MALFORMED, me);
                           UNWIND();
                       }
                       tmpoff += len;
                    }
                }
-               if (tmpoff != m.totlnodelists) {
+               if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                   (tmpoff != m.totlnodelists)) {
                    db_perror(name, E_MALFORMED, me);
                    UNWIND();
                }
@@ -14889,7 +14973,8 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
            mmadj->lzonelists = (int *)_db_hdf5_comprd(dbfile, m.lzonelists, 1, &lzonelists_size);
            if (mmadj->lzonelists)
            {
-               if (lzonelists_size != lneighbors)
+               if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                   (lzonelists_size != lneighbors))
                {
                    db_perror(name, E_MALFORMED, me);
                    UNWIND();
@@ -14902,14 +14987,16 @@ db_hdf5_GetMultimeshadj(DBfile *_dbfile, char const *name, int nmesh,
                    offsetmapz[i] = tmpoff;
                    for (j = 0; j < mmadj->nneighbors[i]; j++) {
                       int len = mmadj->lzonelists[offsetmap[i]+j];
-                      if (len < 0 || tmpoff > INT_MAX - len) {
+                      if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                          (len < 0 || tmpoff > INT_MAX - len)) {
                           db_perror(name, E_MALFORMED, me);
                           UNWIND();
                       }
                       tmpoff += len;
                    }
                }
-               if (tmpoff != m.totlzonelists) {
+               if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                   (tmpoff != m.totlzonelists)) {
                    db_perror(name, E_MALFORMED, me);
                    UNWIND();
                }
@@ -15336,7 +15423,8 @@ db_hdf5_GetMultivar(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nvars < 0 || m.extentssize < 0 || m.empty_cnt < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nvars < 0 || m.extentssize < 0 || m.empty_cnt < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -15364,13 +15452,15 @@ db_hdf5_GetMultivar(DBfile *_dbfile, char const *name)
         {
             int vartypes_size, varnames_size; 
             mv->vartypes = (int *)_db_hdf5_comprd(dbfile, m.vartypes, 1, &vartypes_size);
-            if (mv->vartypes && vartypes_size != m.nvars)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (mv->vartypes && vartypes_size != m.nvars))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
             mvnames = (char *)_db_hdf5_comprd(dbfile, m.varnames, 1, &varnames_size);
-            if (mvnames && db_StringListToStringArrayMBOpt(mvnames, varnames_size, &(mv->varnames), &(mv->varnames_alloc), m.nvars) < 0)
+            if (mvnames && db_StringListToStringArrayMBOpt(mvnames, varnames_size, &(mv->varnames), &(mv->varnames_alloc), m.nvars) < 0 &&
+                !DBGetDisableMalformedChecksFile(_dbfile))
             {
                 free(mvnames);
                 db_perror(name, E_MALFORMED, me);
@@ -15382,9 +15472,10 @@ db_hdf5_GetMultivar(DBfile *_dbfile, char const *name)
         {
            int extents_size;
            mv->extents = (double *)_db_hdf5_comprd(dbfile, m.extents, 1, &extents_size);
-           if (mv->extents &&
-               (m.nvars != 0 && m.extentssize > INT_MAX/m.nvars ||
-                extents_size != m.nvars*m.extentssize))
+           if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+               (mv->extents &&
+                (m.nvars != 0 && m.extentssize > INT_MAX/m.nvars ||
+                 extents_size != m.nvars*m.extentssize)))
            {
                db_perror(name, E_MALFORMED, me);
                UNWIND();
@@ -15400,7 +15491,8 @@ db_hdf5_GetMultivar(DBfile *_dbfile, char const *name)
         mv->block_type = m.block_type;
         mv->empty_list =  (int *)_db_hdf5_comprd(dbfile, m.empty_list, 1, &empty_size);
         mv->empty_cnt = m.empty_cnt;
-        if (mv->empty_list && empty_size != mv->empty_cnt)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (mv->empty_list && empty_size != mv->empty_cnt))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -15677,7 +15769,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nmats < 0 || m.empty_cnt < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nmats < 0 || m.empty_cnt < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -15699,7 +15792,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
         mm->matnos = (int *)_db_hdf5_comprd(dbfile, m.matnos, 1, &matnos_size);
         if (mm->matnos)
         {
-            if (mm->nmatnos < 0 || matnos_size != mm->nmatnos)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (mm->nmatnos < 0 || matnos_size != mm->nmatnos))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -15707,7 +15801,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
         }
         else
         {
-            if (mm->nmatnos < -1)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (mm->nmatnos < -1))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -15721,7 +15816,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
         {
             int matnames_size;
             matnames = (char *)_db_hdf5_comprd(dbfile, m.matnames, 1, &matnames_size);
-            if (matnames && db_StringListToStringArrayMBOpt(matnames, matnames_size, &(mm->matnames), &(mm->matnames_alloc), m.nmats) < 0)
+            if (matnames && db_StringListToStringArrayMBOpt(matnames, matnames_size, &(mm->matnames), &(mm->matnames_alloc), m.nmats) < 0 &&
+                !DBGetDisableMalformedChecksFile(_dbfile))
             {
                 free(matnames);
                 db_perror(name, E_MALFORMED, me);
@@ -15735,8 +15831,9 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
             mm->mixlens = (int *)_db_hdf5_comprd(dbfile, m.mixlens, 1, &mixlens_size);
             mm->matcounts = (int *)_db_hdf5_comprd(dbfile, m.matcounts, 1, &matcounts_size);
             mm->matlists = (int *)_db_hdf5_comprd(dbfile, m.matlists, 1, &matlists_size);
-            if ((mm->mixlens && mixlens_size != m.nmats) ||
-                (mm->matcounts && matcounts_size != m.nmats))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                ((mm->mixlens && mixlens_size != m.nmats) ||
+                 (mm->matcounts && matcounts_size != m.nmats)))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -15745,14 +15842,16 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
             {
                 for (ii = 0; ii < m.nmats; ii++)
                 {
-                    if (mm->matcounts[ii] < 0 || total > INT_MAX-mm->matcounts[ii])
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (mm->matcounts[ii] < 0 || total > INT_MAX-mm->matcounts[ii]))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
                     }
                     total += mm->matcounts[ii];
                 }
-                if (mm->matlists && matlists_size != total)
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (mm->matlists && matlists_size != total))
                 {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -15767,7 +15866,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpmaterial_names, &cnt, !skipFirstSemicolon);
                 FREE(tmpmaterial_names);
-                if (strArr && cnt != m.nmatnos) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (strArr && cnt != m.nmatnos)) {
                     DBFreeStringArray(strArr, cnt);
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -15778,7 +15878,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpmat_colors, &cnt, !skipFirstSemicolon);
                 FREE(tmpmat_colors);
-                if (strArr && cnt != m.nmatnos) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (strArr && cnt != m.nmatnos)) {
                     DBFreeStringArray(strArr, cnt);
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -15791,7 +15892,8 @@ db_hdf5_GetMultimat(DBfile *_dbfile, char const *name)
         mm->block_ns =  (char *)db_hdf5_comprd(dbfile, m.block_ns_name, 1);
         mm->empty_list =  (int *)_db_hdf5_comprd(dbfile, m.empty_list, 1, &empty_size);
         mm->empty_cnt = m.empty_cnt;
-        if (mm->empty_list && empty_size != mm->empty_cnt)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (mm->empty_list && empty_size != mm->empty_cnt))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -15892,23 +15994,19 @@ db_hdf5_PutMultimatspecies(DBfile *_dbfile, char const *name, int nspec,
             db_hdf5_compwr(dbfile, DB_INT, 1, &_mm._nmat, _mm._nmatspec,
                 m.nmatspec/*out*/, friendly_name(_dbfile,name, "_nmatspec", 0));
 
-            if (_mm._specnames) {
+            for (nstrs=i=0; i < _mm._nmat; i++)
+                nstrs += _mm._nmatspec[i];
+
+            if (_mm._specnames && nstrs > 0) {
                 int len; char *tmp;
-                for (i=0; i < _mm._nmat; i++)
-                    nstrs += _mm._nmatspec[i];
                 DBStringArrayToStringList((char const * const *)_mm._specnames, nstrs, &tmp, &len);
                 db_hdf5_compwr(dbfile, DB_CHAR, 1, &len, tmp,
                     m.species_names/*out*/, friendly_name(_dbfile,name,"_species_names", 0));
                 FREE(tmp);
             }
 
-            if (_mm._speccolors) {
+            if (_mm._speccolors && nstrs > 0) {
                 int len; char *tmp;
-                if (nstrs == 0)
-                {
-                    for (i=0; i < _mm._nmat; i++)
-                        nstrs += _mm._nmatspec[i];
-                }
                 DBStringArrayToStringList((char const * const *)_mm._speccolors, nstrs, &tmp, &len);
                 db_hdf5_compwr(dbfile, DB_CHAR, 1, &len, tmp,
                     m.speccolors/*out*/, friendly_name(_dbfile,name,"_speccolors", 0));
@@ -16045,7 +16143,8 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nspec < 0 || m.nmat < 0 || m.empty_cnt < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nspec < 0 || m.nmat < 0 || m.empty_cnt < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16064,7 +16163,8 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
         mm->guihide = m.guihide;
         mm->nmat = m.nmat;
         mm->nmatspec = (int *)_db_hdf5_comprd(dbfile, m.nmatspec, 1, &nmatspec_size);
-        if (mm->nmatspec && nmatspec_size != m.nmat)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (mm->nmatspec && nmatspec_size != m.nmat))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16075,7 +16175,8 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
         {
             int specnames_size;
             specnames = (char *)_db_hdf5_comprd(dbfile, m.specnames, 1, &specnames_size);
-            if (specnames && db_StringListToStringArrayMBOpt(specnames, specnames_size, &(mm->specnames), &(mm->specnames_alloc), m.nspec) < 0)
+            if (specnames && db_StringListToStringArrayMBOpt(specnames, specnames_size, &(mm->specnames), &(mm->specnames_alloc), m.nspec) < 0 &&
+                !DBGetDisableMalformedChecksFile(_dbfile))
             {
                 free(specnames);
                 db_perror(name, E_MALFORMED, me);
@@ -16089,7 +16190,8 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
   
             for (i = 0; i < mm->nmat; i++)
             {
-                if (mm->nmatspec[i] < 0 || nstrs > INT_MAX-mm->nmatspec[i])
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (mm->nmatspec[i] < 0 || nstrs > INT_MAX-mm->nmatspec[i]))
                 {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
@@ -16101,23 +16203,37 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpspecies_names, &cnt, !skipFirstSemicolon);
                 FREE(tmpspecies_names);
-                if (strArr && cnt != nstrs) {
-                    DBFreeStringArray(strArr, cnt);
-                    db_perror(name, E_MALFORMED, me);
-                    UNWIND();
+                if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
+                    (strArr && cnt != nstrs)) {
+                    if (DBFileVersionGE(_dbfile, 4,12,3)) {
+                        DBFreeStringArray(strArr, cnt);
+                        db_perror(name, E_MALFORMED, me);
+                        UNWIND();
+                    } else {
+                        DBFreeStringArray(strArr, cnt);
+                        strArr = 0;
+                    }
                 }
                 mm->species_names = strArr;
+                if (nstrs == 0 && mm->species_names) FREE(mm->species_names);
             }
             if (tmpspeccolors) {
                 int cnt = -1;
                 char **strArr = DBStringListToStringArray(tmpspeccolors, &cnt, !skipFirstSemicolon);
                 FREE(tmpspeccolors);
-                if (strArr && cnt != nstrs) {
-                    DBFreeStringArray(strArr, cnt);
-                    db_perror(name, E_MALFORMED, me);
-                    UNWIND();
+                if (!DBGetDisableMalformedChecksFile(_dbfile) && nstrs > 0 &&
+                    (strArr && cnt != nstrs)) {
+                    if (DBFileVersionGE(_dbfile, 4,12,3)) {
+                        DBFreeStringArray(strArr, cnt);
+                        db_perror(name, E_MALFORMED, me);
+                        UNWIND();
+                    } else {
+                        DBFreeStringArray(strArr, cnt);
+                        strArr = 0;
+                    }
                 }
                 mm->speccolors = strArr;
+                if (nstrs == 0 && mm->speccolors) FREE(mm->speccolors);
             }
         }
 
@@ -16125,7 +16241,8 @@ db_hdf5_GetMultimatspecies(DBfile *_dbfile, char const *name)
         mm->block_ns =  (char *)db_hdf5_comprd(dbfile, m.block_ns_name, 1);
         mm->empty_list =  (int *)_db_hdf5_comprd(dbfile, m.empty_list, 1, &empty_size);
         mm->empty_cnt = m.empty_cnt;
-        if (mm->empty_list && empty_size != mm->empty_cnt)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (mm->empty_list && empty_size != mm->empty_cnt))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16372,7 +16489,8 @@ db_hdf5_GetPointmesh(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ndims < 0 || m.ndims > NELMTS(m.coord) || m.nels < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ndims < 0 || m.ndims > NELMTS(m.coord) || m.nels < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16417,7 +16535,8 @@ db_hdf5_GetPointmesh(DBfile *_dbfile, char const *name)
             for (i=0; i<m.ndims; i++) {
                 int size;
                 pm->coords[i] = _db_hdf5_comprd(dbfile, m.coord[i], 0, &size);
-                if (pm->coords[i] && size != pm->nels) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (pm->coords[i] && size != pm->nels)) {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
@@ -16426,7 +16545,8 @@ db_hdf5_GetPointmesh(DBfile *_dbfile, char const *name)
         if (DBGetDataReadMask2File(_dbfile) & DBPMGlobNodeNo) {
             int size;
             pm->gnodeno = _db_hdf5_comprd(dbfile, m.gnodeno, 1, &size);
-            if (pm->gnodeno && size != pm->nels) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (pm->gnodeno && size != pm->nels)) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -16437,7 +16557,8 @@ db_hdf5_GetPointmesh(DBfile *_dbfile, char const *name)
         {
             int size;
             pm->ghost_node_labels = (char *)_db_hdf5_comprd(dbfile, m.ghost_node_labels, 0, &size);
-            if (pm->ghost_node_labels && size != pm->nels) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (pm->ghost_node_labels && size != pm->nels)) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -16654,7 +16775,8 @@ db_hdf5_GetPointvar(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0 || m.ndims < 0 || m.ndims > 3)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nvals < 0 || m.nvals > MAX_VARS || m.nels < 0 || m.ndims < 0 || m.ndims > 3))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16695,7 +16817,8 @@ db_hdf5_GetPointvar(DBfile *_dbfile, char const *name)
             for (i=0; i<m.nvals; i++) {
                 int size;
                 pv->vals[i] = _db_hdf5_comprd(dbfile, m.data[i], 0, &size);
-                if (pv->vals[i] && size != pv->nels) {
+                if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                    (pv->vals[i] && size != pv->nels)) {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
@@ -16771,12 +16894,12 @@ db_hdf5_PutCompoundarray(
         len++; /*count null*/
 
         /* Write raw data arrays */
-        db_hdf5_compwr(dbfile, datatype, 1, &nvalues, values, m.values,
-            friendly_name(_dbfile,name, "_values", 0));
-        db_hdf5_compwr(dbfile, DB_CHAR, 1, &len, s, m.elemnames,
-            friendly_name(_dbfile,name, "_elemnames", 0));
-        db_hdf5_compwr(dbfile, DB_INT, 1, &nelmts, elmtlen, m.elemlengths,
-            friendly_name(_dbfile,name, "_elemlengths", 0));
+        if (nelmts > 0)
+            db_hdf5_compwr(dbfile, DB_INT, 1, &nelmts, elmtlen, m.elemlengths, friendly_name(_dbfile,name, "_elemlengths", 0));
+        if (len > 0)
+            db_hdf5_compwr(dbfile, DB_CHAR, 1, &len, s, m.elemnames, friendly_name(_dbfile,name, "_elemnames", 0));
+        if (nvalues > 0)
+            db_hdf5_compwr(dbfile, datatype, 1, &nvalues, values, m.values, friendly_name(_dbfile,name, "_values", 0));
 
         /* Initialize meta data */
         m.nelems = nelmts;
@@ -16858,7 +16981,8 @@ db_hdf5_GetCompoundarray(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.nelems <= 0 || m.nvalues <= 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nelems < 0 || m.nvalues < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16879,22 +17003,26 @@ db_hdf5_GetCompoundarray(DBfile *_dbfile, char const *name)
         /* Read the raw data */
         ca->elemlengths = (int *)_db_hdf5_comprd(dbfile, m.elemlengths, 1, &elemlengths_size);
         ca->values = _db_hdf5_comprd(dbfile, m.values, 1, &values_size);
-        if (!ca->elemlengths || elemlengths_size != m.nelems ||
-            (ca->values && values_size != m.nvalues))
+
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            ((ca->elemlengths && elemlengths_size != m.nelems) ||
+             (ca->values && values_size != m.nvalues)))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
         }
         for (i = 0; i < m.nelems; i++)
         {
-            if (ca->elemlengths[i] < 0 || nsum > INT_MAX-ca->elemlengths[i])
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (ca->elemlengths[i] < 0 || nsum > INT_MAX-ca->elemlengths[i]))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
             nsum += ca->elemlengths[i];
         }
-        if (nsum != m.nvalues)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.nvalues > 0 && nsum > 0 && nsum != m.nvalues))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -16903,12 +17031,12 @@ db_hdf5_GetCompoundarray(DBfile *_dbfile, char const *name)
         s = (char *)db_hdf5_comprd(dbfile, m.elemnames, 1);
         for (i=0; i<m.nelems; i++) {
             char *tok = strtok(i?NULL:s, ";");
-            if (!tok)
+            if (!tok && !DBGetDisableMalformedChecksFile(_dbfile))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
-            ca->elemnames[i] = STRDUP(tok);
+            ca->elemnames[i] = tok ? STRDUP(tok) : NULL;
         }
         
         H5Tclose(o);
@@ -17387,7 +17515,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
         tree->root = 0;
         tree->cwr = 0;
 
-        if (num_nodes < 0 || (num_nodes > 0 && (m.root < 0 || m.root >= num_nodes)))
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (num_nodes < 0 || (num_nodes > 0 && (m.root < 0 || m.root >= num_nodes))))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -17395,8 +17524,9 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
 
         /* Read and validate nodal scalar data before allocating nodes. */
         intArray = (int *)_db_hdf5_comprd(dbfile, m.n_scalars, 1, &scalars_size);
-        if (num_nodes > INT_MAX/6 ||
-            (num_nodes > 0 && (!intArray || scalars_size != num_nodes*6)))
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (num_nodes > INT_MAX/6 ||
+             (num_nodes > 0 && (!intArray || scalars_size != num_nodes*6))))
         {
             FREE(intArray);
             db_perror(name, E_MALFORMED, me);
@@ -17408,9 +17538,10 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
             int nsegs = intArray[i*6+3];
             int nchildren = intArray[i*6+4];
             int parent = intArray[i*6+5];
-            if (narray < 0 || nsegs < 0 || nchildren < 0 ||
-                parent < -1 || parent >= num_nodes ||
-                (narray && nsegs > INT_MAX/narray))
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (narray < 0 || nsegs < 0 || nchildren < 0 ||
+                 parent < -1 || parent >= num_nodes ||
+                 (narray && nsegs > INT_MAX/narray)))
             {
                 FREE(intArray);
                 db_perror(name, E_MALFORMED, me);
@@ -17438,7 +17569,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
         nStrArray = -1;
         s = (char *)db_hdf5_comprd(dbfile, m.n_name, 1);
         strArray = DBStringListToStringArray(s, &nStrArray, !skipFirstSemicolon);
-        if (strArray && nStrArray != num_nodes)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && nStrArray != num_nodes))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -17464,7 +17596,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                     ltree[i]->names = (char**) malloc(ltree[i]->narray * sizeof(char*));
                     for (j = 0; j < ltree[i]->narray && n < nStrArray; j++, n++)
                         ltree[i]->names[j] = strArray[n];
-                    if (j != ltree[i]->narray)
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (j != ltree[i]->narray))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
@@ -17477,7 +17610,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                     n++;
                 }
             }
-            if (strArray && n != nStrArray)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (strArray && n != nStrArray))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -17490,7 +17624,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
         nStrArray = -1;
         s = (char *)db_hdf5_comprd(dbfile, m.n_maps_name, 1);
         strArray = DBStringListToStringArray(s, &nStrArray, !skipFirstSemicolon);
-        if (strArray && nStrArray != num_nodes)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (strArray && nStrArray != num_nodes))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -17512,7 +17647,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                     ltree[i]->seg_ids = (int*) malloc(ns * sizeof(int));
                     for (j = 0; j < ns && n < seg_ids_size; j++)
                         ltree[i]->seg_ids[j] = intArray[n++];
-                    if (j != ns)
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (j != ns))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
@@ -17520,7 +17656,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                 }
             }
             FREE(intArray);
-            if (n != seg_ids_size)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (n != seg_ids_size))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -17539,7 +17676,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                     ltree[i]->seg_lens = (int*) malloc(ns * sizeof(int));
                     for (j = 0; j < ns && n < seg_lens_size; j++)
                         ltree[i]->seg_lens[j] = intArray[n++];
-                    if (j != ns)
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (j != ns))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
@@ -17547,7 +17685,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                 }
             }
             FREE(intArray);
-            if (n != seg_lens_size)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (n != seg_lens_size))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -17566,7 +17705,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                     ltree[i]->seg_types = (int*) malloc(ns * sizeof(int));
                     for (j = 0; j < ns && n < seg_types_size; j++)
                         ltree[i]->seg_types[j] = intArray[n++];
-                    if (j != ns)
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (j != ns))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
@@ -17574,7 +17714,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                 }
             }
             FREE(intArray);
-            if (n != seg_types_size)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (n != seg_types_size))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -17593,7 +17734,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                     ltree[i]->children = (DBmrgtnode**) malloc(nc * sizeof(DBmrgtnode*));
                     for (j = 0; j < nc && n < child_ids_size && intArray[n] >= 0 && intArray[n] < num_nodes; j++, n++)
                         ltree[i]->children[j] = ltree[intArray[n]];
-                    if (j != nc)
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (j != nc))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
@@ -17601,7 +17743,8 @@ db_hdf5_GetMrgtree(DBfile *_dbfile, char const *name)
                 }
             }
             FREE(intArray);
-            if (n != child_ids_size)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (n != child_ids_size))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -17822,7 +17965,8 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.num_segments < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.num_segments < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -17842,9 +17986,10 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
         gm->segment_lengths = (int *)_db_hdf5_comprd(dbfile, m.segment_lengths, 1, &seglens_size);
         gm->segment_ids = (int *)_db_hdf5_comprd(dbfile, m.segment_ids, 1, &segids_size);
 
-        if (!gm->groupel_types || grpltypes_size != gm->num_segments ||
-            !gm->segment_lengths || seglens_size != gm->num_segments ||
-            (gm->segment_ids && segids_size != gm->num_segments))
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (!gm->groupel_types || grpltypes_size != gm->num_segments ||
+             !gm->segment_lengths || seglens_size != gm->num_segments ||
+             (gm->segment_ids && segids_size != gm->num_segments)))
         {      
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -17865,7 +18010,8 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
                 gm->segment_data[i] = (int*) malloc(sl * sizeof(int));
                 for (j = 0; j < sl; j++)
                 {
-                    if (n >= intArray_size)
+                    if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                        (n >= intArray_size))
                     {
                         db_perror(name, E_MALFORMED, me);
                         UNWIND();
@@ -17873,14 +18019,15 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
                     gm->segment_data[i][j] = intArray[n++];
                 }
             }
-            else
+            else if (!DBGetDisableMalformedChecksFile(_dbfile))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
         }
         FREE(intArray);
-        if (intArray && n != intArray_size)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (intArray && n != intArray_size))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -17891,7 +18038,8 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
         intArray = (int *)_db_hdf5_comprd(dbfile, m.frac_lengths, 1, &intArray_size);
         if (intArray)
         {
-            if (intArray_size != m.num_segments)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (intArray_size != m.num_segments))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -17910,7 +18058,8 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
                     gm->segment_fracs[i] = malloc(len * ((gm->fracs_data_type==DB_FLOAT)?sizeof(float):sizeof(double)));
                     for (j = 0; j < len; j++)
                     {
-                        if (n >= fracsArray_size)
+                        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                            (n >= fracsArray_size))
                         {
                             db_perror(name, E_MALFORMED, me);
                             UNWIND();
@@ -17929,13 +18078,14 @@ db_hdf5_GetGroupelmap(DBfile *_dbfile, char const *name)
                         }
                     }
                 }
-                else
+                else if (!DBGetDisableMalformedChecksFile(_dbfile))
                 {
                     db_perror(name, E_MALFORMED, me);
                     UNWIND();
                 }
             }
-            if (fracsArray && n != fracsArray_size)
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (fracsArray && n != fracsArray_size))
             {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
@@ -18100,7 +18250,8 @@ db_hdf5_GetMrgvar(DBfile *_dbfile, char const *name)
             UNWIND();
         }
 
-        if (m.ncomps < 0 || m.ncomps > MAX_VARS || m.nregns < 0)
+        if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+            (m.ncomps < 0 || m.ncomps > MAX_VARS || m.nregns < 0))
         {
             db_perror(name, E_MALFORMED, me);
             UNWIND();
@@ -18120,7 +18271,8 @@ db_hdf5_GetMrgvar(DBfile *_dbfile, char const *name)
         for (i=0; i<m.ncomps; i++) {
             int size;
             mrgv->data[i] = _db_hdf5_comprd(dbfile, m.data[i], 0, &size);
-            if (mrgv->data[i] && size != mrgv->nregns) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (mrgv->data[i] && size != mrgv->nregns)) {
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();
             }
@@ -18130,7 +18282,8 @@ db_hdf5_GetMrgvar(DBfile *_dbfile, char const *name)
         if (s) {
             int nnames = -1;
             char **strArr = DBStringListToStringArray(s, &nnames, !skipFirstSemicolon);
-            if (strArr && nnames != mrgv->ncomps) {
+            if (!DBGetDisableMalformedChecksFile(_dbfile) &&
+                (strArr && nnames != mrgv->ncomps)) {
                 DBFreeStringArray(strArr, nnames);
                 db_perror(name, E_MALFORMED, me);
                 UNWIND();

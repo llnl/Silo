@@ -318,6 +318,7 @@ static void const *db_static_void_ptr_not_set = (void*) "db_static_void_ptr_not_
     0,     /* compatability mode */                  \
     0,     /* evalNameschemes */                     \
     2048,  /* smallArrayByteSize */                  \
+    FALSE, /* disableMalformedChecks */             \
     {      /* file options sets [32 of them] */      \
         0, 0, 0, 0, 0, 0, 0, 0,                      \
 	0, 0, 0, 0, 0, 0, 0, 0,                      \
@@ -2611,6 +2612,7 @@ DB_SETGET(int, CompatibilityMode, compatibilityMode, DB_INTBOOL_NOT_SET)
 #endif
 DB_SETGET(int, EvalNameschemes, evalNameschemes, DB_INTBOOL_NOT_SET)
 DB_SETGET(int, SmallArrayByteSize, smallArrayByteSize, DB_INTBOOL_NOT_SET)
+DB_SETGET(int, DisableMalformedChecks, disableMalformedChecks, DB_INTBOOL_NOT_SET)
 
 /* The compression stuff has some custom initialization */
 static void _db_set_compression_params(char **dst, char const *s)
@@ -4181,6 +4183,7 @@ db_InitFileGlobals(DBfile *dbfile, int mode)
     INHERIT_SILO_GLOBAL(compatibilityMode,       DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(evalNameschemes,         DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(smallArrayByteSize,      DB_INTBOOL_NOT_SET);
+    INHERIT_SILO_GLOBAL(disableMalformedChecks,  DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(_db_err_level,           DB_INTBOOL_NOT_SET);
     INHERIT_SILO_GLOBAL(_db_err_func,            DB_VOID_PTR_NOT_SET);
     INHERIT_SILO_GLOBAL(_db_err_level_drvr,      DB_INTBOOL_NOT_SET);
@@ -9185,26 +9188,14 @@ DBPutCompoundarray(
             API_ERROR("overwrite not allowed", E_NOOVERWRITE);
         if (nelems < 0)
             API_ERROR("nelems<0", E_BADARGS);
-        if (nelems)
-        {
-            if (!nelems)
-                API_ERROR("nelems=0", E_BADARGS);
-            if (!elemnames)
-                API_ERROR("elemnames=0", E_BADARGS);
-            if (nvalues <= 0)
-                API_ERROR("nvalues=0", E_BADARGS);
-            if (!values)
-                API_ERROR("values=0", E_BADARGS);
-        }
-        else if (!DBGetAllowEmptyObjectsFile(dbfile))
-        {
-            /* this is an empty object but we don't know if it was intentional */
-            API_ERROR("nelems=0", E_EMPTYOBJECT);
-        }
-        else
-        {
-            nvalues = 0;
-        }
+        if (nelems>0 && (!elemnames || !elemlengths))
+            API_ERROR("elemnames==0 || elemlengths==0", E_BADARGS);
+        if (nvalues < 0)
+            API_ERROR("nvalues<0", E_BADARGS);
+        if (nvalues>0 && !values)
+            API_ERROR("values==0", E_BADARGS);
+        if (!DBGetAllowEmptyObjectsFile(dbfile) && (nelems==0 || nvalues==0))
+            API_ERROR("nelems==0 || nvalues==0", E_EMPTYOBJECT);
 
         if (NULL == dbfile->pub.p_ca)
             API_ERROR(dbfile->pub.name, E_NOTIMP);
@@ -13688,7 +13679,7 @@ DBStringArrayToStringList(
          strcpy(s+len, p);
          len += strlen(p);
      }
-     len++; /*count last null*/
+     s[len++] = '\0'; /*terminate and count last null*/
 
      *strList = s;
      *m = len;
@@ -13739,7 +13730,8 @@ DBStringArrayToStringList(
  *    as accept an input value or nothing at all.
  *--------------------------------------------------------------------*/
 INTERNAL char **
-db_StringListToStringArray(char const *strList, int *_n, char sep, int skipSepAtIndexZero)
+db_StringListToStringArray(char const *strList, int *_n, char sep,
+                           int skipSepAtIndexZero)
 {
     int i, l, n, add1 = 0;
     char **retval;
@@ -13756,7 +13748,7 @@ db_StringListToStringArray(char const *strList, int *_n, char sep, int skipSepAt
     {
         add1 = 1;
         n = 1;
-        i = (skipSepAtIndexZero&&strList[0]==sep)?1:0;
+        i = (skipSepAtIndexZero && strList[0] == sep) ? 1 : 0;
         while (strList[i] != '\0')
         {
             if (strList[i] == sep)
@@ -13775,35 +13767,47 @@ db_StringListToStringArray(char const *strList, int *_n, char sep, int skipSepAt
         return 0;
     }
 
-    retval = (char**) calloc(n+add1, sizeof(char*));
-    for (i=0, l=(skipSepAtIndexZero&&strList[0]==sep)?1:0; i<n; i++)
+    retval = (char **) calloc(n + add1, sizeof(char *));
+
+    for (i = 0, l = (skipSepAtIndexZero && strList[0] == sep) ? 1 : 0;
+         i < n; i++)
     {
         if (strList[l] == sep)
         {
-            retval[i] = STRDUP(""); 
+            /* Missing substring */
+            retval[i] = 0;
             l += 1;
         }
-        else if (strList[l] == '\n')
+        else if (strList[l] == '\n' &&
+                 (strList[l+1] == sep || strList[l+1] == '\0'))
         {
-            retval[i] = 0; 
-            l += 2;
+            /* Explicitly empty substring */
+            retval[i] = STRDUP("");
+            l += (strList[l+1] == sep) ? 2 : 1;
         }
         else
         {
             int len, lstart = l;
+
             while (strList[l] != sep && strList[l] != '\0')
                 l++;
-            len = l-lstart;
-            retval[i] = (char *) malloc(len+1);
-            memcpy(retval[i],&strList[lstart],len);
+
+            len = l - lstart;
+            retval[i] = (char *) malloc(len + 1);
+            memcpy(retval[i], &strList[lstart], len);
             retval[i][len] = '\0';
-            l++;
+
+            if (strList[l] == sep)
+                l++;
         }
     }
-    if (add1) retval[i] = 0;
+
+    if (add1)
+        retval[i] = 0;
 
     /* Return value of n computed if requested */
-    if (_n && *_n < 0) *_n = n;
+    if (_n && *_n < 0)
+        *_n = n;
 
     return retval;
 }

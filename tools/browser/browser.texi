@@ -990,6 +990,22 @@ version number to specify, invoke the browser as @samp{browser
 @node Editing, Paging, Startup File, Top
 @chapter Editing Database Objects
 
+The @code{write} function creates a new primitive numeric variable in the
+current directory of the first file, opened with @samp{-W}. For example:
+
+@example
+write my_array int @{10, 20, 30, 40, 50@}
+write matrix (array 2 3 float) @{1, 2, 3, 4, 5, 6@}
+write zeros (array 100 200 double) 0.0
+@end example
+
+A primitive type alone creates a one-dimensional variable sized to the
+list (or one element for a scalar). An explicit array type requires positive
+literal dimensions and exactly the specified number of list elements in C
+order, or a scalar fill value. Existing objects are not overwritten.
+Integer values are limited to the browser's integer literal range.
+
+
 The @samp{=} operator can be used to set the value of an internal
 browser variable or to change the value of a database object.  If the
 left hand side of the @samp{=} is an internal variable, then the value

@@ -222,6 +222,7 @@ int main(int argc, char *argv[])
     int                 nhexes = 1000;
     int                 nmats = 5;
     int                 ndirs = 2;
+    int                 domesh=0;
     vector<double>      coords[3];
     vector<int>         nodeids[8];
     vector<int>         mats;
@@ -249,6 +250,8 @@ int main(int argc, char *argv[])
             ndirs = (int) strtol(argv[i]+6,0,10);
 	} else if (!strncmp(argv[i], "seed=", 5)) {
             seed = (int) strtol(argv[i]+5,0,10);
+	} else if (!strncmp(argv[i], "domesh=", 7)) {
+            domesh = (int) strtol(argv[i]+7,0,10);
         } else if (!strcmp(argv[i], "show-all-errors")) {
             show_all_errors = 1;
 	} else if (argv[i][0] != '\0') {
@@ -275,28 +278,53 @@ int main(int argc, char *argv[])
 	nerrors++;
     }
 
-    /* Write the coordinate data */
-    int nnodes = coords[0].size();
     char const *cnames[3] = {"x", "y", "z"};
-    for (i = 0; i < 3; i++)
-        DBWrite(dbfile, cnames[i], &coords[i][0], &nnodes, 1, DB_DOUBLE);
-
-    /* Write the nodelist data */
+    int nnodes = coords[0].size();
     int nzones = nodeids[0].size();
-    for (i = 0; i < 8; i++)
+    if (domesh)
     {
-        char tmpname[32];
-        snprintf(tmpname, sizeof(tmpname), "brick_nd%d", i);
-        DBWrite(dbfile, tmpname, &nodeids[i][0], &nzones, 1, DB_INT);
+        double *ccoords[3] = {&coords[0][0], &coords[1][0], &coords[2][0]};
+        DBPutUcdmesh(dbfile, "hmesh", 3, cnames, ccoords, nnodes, nzones, "zl", 0, DB_DOUBLE, 0);
+
+        int shtyp = DB_ZONETYPE_HEX, shsiz = 8;
+        int *nodelist = (int*) malloc(8*nnodes*sizeof(int));
+        for (int i = 0; i < nzones; i++)
+            for (int j = 0; j < 8; j++)
+                nodelist[8*i+j] = nodeids[j][i];
+        DBPutZonelist2(dbfile, "zl", nzones, 3, (int*) nodelist, 8*nnodes, 0, 0, 0,
+            &shtyp, &shsiz, &nzones, 1, 0);
+        free(nodelist);
+
+        
+        int *matnos = (int*) malloc(nmats*sizeof(int));
+        for (int i = 0; i < nmats; i++) matnos[i] = i+1;
+        DBPutMaterial(dbfile, "mat", "hmesh", nmats, matnos, &mats[0], &nzones, 1,
+            0, 0, 0, 0, 0, DB_DOUBLE, 0);
+        free(matnos);
     }
+    else
+    {
+        /* Write the coordinate data */
+        for (i = 0; i < 3; i++)
+            DBWrite(dbfile, cnames[i], &coords[i][0], &nnodes, 1, DB_DOUBLE);
 
-    /* Write the material data */
-    DBWrite(dbfile, "brick_material", &mats[0], &nzones, 1, DB_INT);
+        /* Write the nodelist data */
+        int nzones = nodeids[0].size();
+        for (i = 0; i < 8; i++)
+        {
+            char tmpname[32];
+            snprintf(tmpname, sizeof(tmpname), "brick_nd%d", i);
+            DBWrite(dbfile, tmpname, &nodeids[i][0], &nzones, 1, DB_INT);
+        }
 
-                       /* #zones, #shells, #beams, #nodes,  #mats, #slides, index-origin, ndims */
-    int mesh_data[8] = {  nzones,       0,      0, nnodes,  nmats,       0,            0,     3};
-    int len = 8;
-    DBWrite(dbfile, "mesh_data", mesh_data, &len, 1, DB_INT);
+        /* Write the material data */
+        DBWrite(dbfile, "brick_material", &mats[0], &nzones, 1, DB_INT);
+
+                           /* #zones, #shells, #beams, #nodes,  #mats, #slides, index-origin, ndims */
+        int mesh_data[8] = {  nzones,       0,      0, nnodes,  nmats,       0,            0,     3};
+        int len = 8;
+        DBWrite(dbfile, "mesh_data", mesh_data, &len, 1, DB_INT);
+    }
 
     if (DBClose(dbfile)<0) {
 	puts("DBClose() failed");

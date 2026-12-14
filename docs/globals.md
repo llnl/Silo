@@ -13,11 +13,24 @@ However, a file's settings can be adjusted independently from the library's glob
 
 ## Malformed file objects
 
+:::{danger}
+By default, Silo 4.12.2 and newer may reject malformed file objects older versions could read.
+The situation is somewhat analogous to a newer compiler failing to compile code that older compilers accepted.
+
+In most cases, `E_MALFORMED` during any `DBGetXxx()` method indicates a legitimate bug in how the object is stored in the file.
+Where reasonably possible, the right action is to correct the malformed objects, sometimes by simply [editing the file with Silo's browser](tools.md#editing-silo-files).
+
+When correction is not reasonably possible, or when the problem is in Silo's malformed object detection logic itself, callers can disable these checks using [`DBSetDisableMalformedChecks()`](#dbsetdisablemalformedchecks) or [`DBSetDisableMalformedChecksFile()`](#dbsetdisablemalformedchecksfile).
+
+Disabling checks can expose applications to memory safety and security vulnerabilities.
+As a best practice, checks should be disabled only for reads of the specific affected objects and restored immediately afterward.
+:::
+
 In version 4.12.2, a new error code was introduced, `E_MALFORMED`.
 This error condition indicates an object *read* from a file is malformed (e.g. inconsistent or corrupted) in some way.
 For example, the `dims[]` member of a node-centered `DBquadvar` object may have value `{20,20}` indicating it should have 400 values.
 However, maybe the associated problem-sized array of values does not contain 400 values.
-Or, maybe the `datatype` member indicates the values are of type `float` but when the associated problem-sized array of values is read they are found to be of type `int`.
+Or, maybe the `datatype` member indicates the values are of type `double` but the associated problem-sized array of values is really of type `float`.
 
 Malformed objects can be problematic because they can lead to memory errors and security vulnerabilities.
 In most cases, detecting a malformed object requires very little computational work and so should not impact read performance.
@@ -1598,5 +1611,71 @@ Longer than normal component strings can result in creating objects in Silo file
   The current small array byte size threshold of the library or file.
 
 * **Description:**
+
+{{ EndFunc }}
+
+## `DBSetDisableMalformedChecks()`
+## `DBSetDisableMalformedChecksFile()`
+
+* **Summary:** Disable automatic checks for malformed file objects
+
+* **C Signature:**
+
+  ```
+  int DBSetDisableMalformedChecks(int disable)
+  int DBSetDisableMalformedChecksFile(DBfile *dbfile, int disable)
+  ```
+
+* **Fortran Signature:**
+
+  ```
+  None
+  ```
+
+* **Arguments:**
+
+  Arg name | Description
+  :---|:---
+  `dbfile` | The file for which the malformed checks property is desired.
+  `disable` | A non-zero value disables automatic checks for malformed file objects. A zero value enables these checks. The default is zero.
+
+* **Returned value:**
+
+  Returns the previous setting of the value.
+
+* **Description:**
+
+  By default, Silo checks for malformed objects as it reads them from a file.
+  This property controls whether those automatic checks are disabled for the library or a specific file.
+  Disabling these checks can expose callers to memory errors and security vulnerabilities when reading malformed objects.
+  This property does not control explicit calls to Silo's *validate* methods.
+
+{{ EndFunc }}
+
+## `DBGetDisableMalformedChecks()`
+## `DBGetDisableMalformedChecksFile()`
+
+* **Summary:** Get current setting for the disable malformed checks flag
+
+* **C Signature:**
+
+  ```
+  int DBGetDisableMalformedChecks(void)
+  int DBGetDisableMalformedChecksFile(DBfile *dbfile)
+  ```
+
+* **Fortran Signature:**
+
+  ```
+  None
+  ```
+
+* **Returned value:**
+
+  Returns the current setting for the disable malformed checks flag of the library or the specified file.
+
+* **Description:**
+
+  See [`DBSetDisableMalformedChecks`](#dbsetdisablemalformedchecks) for a description of the meaning of this flag.
 
 {{ EndFunc }}
