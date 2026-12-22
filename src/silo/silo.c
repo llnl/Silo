@@ -13771,15 +13771,15 @@ db_StringListToStringArray(char const *strList, int *_n, char sep,
     {
         if (strList[l] == sep)
         {
-            /* Missing substring */
-            retval[i] = 0;
+            /* Missing substring - encode as empty string */
+            retval[i] = STRDUP("");
             l += 1;
         }
         else if (strList[l] == '\n' &&
                  (strList[l+1] == sep || strList[l+1] == '\0'))
         {
-            /* Explicitly empty substring */
-            retval[i] = STRDUP("");
+            /* Standalone newline - encode as NULL */
+            retval[i] = 0;
             l += (strList[l+1] == sep) ? 2 : 1;
         }
         else
